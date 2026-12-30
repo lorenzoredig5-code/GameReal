@@ -357,7 +357,7 @@ const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}}
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 
-/* WebRTC corrigido para ouvir outros jogadores (sem mexer em gráficos) */
+/* WebRTC corrigido para ouvir outros jogadores */
 const rtcCfg = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -666,13 +666,20 @@ let lobbyPlayersData = {};
 let serverPlayersRef = null, serverChatRef = null, myPlayerRef = null;
 let myBubble = '', myBubbleUntil = 0;
 
+let serverTimeOffset = 0;
+db.ref('.info/serverTimeOffset').on('value', snap=>{
+  serverTimeOffset = snap.val() || 0;
+});
+const serverNow = ()=>Date.now() + serverTimeOffset;
+
 function renderLobby(){
   const ids = [...new Set([...DEFAULT_SERVERS, ...customServers])];
   const list = $('srvList');
   list.innerHTML = '';
+  const now = serverNow();
   for(const sid of ids){
     const raw = lobbyPlayersData[sid] || {};
-    const active = Object.values(raw).filter(p => p && (Date.now() - (p.ts||0) < 25000));
+    const active = Object.values(raw).filter(p => p && (now - (p.ts||0) < 25000));
     const nicks = active.map(p => p.nick || '??????????');
     const isExp = expandedServers.has(sid);
     const shown = isExp ? nicks : nicks.slice(0,5);
@@ -736,6 +743,19 @@ function ensureRemote(id, nick){
   return entry;
 }
 
+function cleanupOldVoiceInBackground(sid){
+  db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
+  db.ref(`salas/${sid}/voice`).once('value').then(snap=>{
+    if(!snap || !snap.exists()) return;
+    const vData = snap.val() || {};
+    Object.keys(vData).forEach(otherId=>{
+      if(otherId !== myId){
+        db.ref(`salas/${sid}/voice/${otherId}/peers/${myId}`).remove().catch(()=>{});
+      }
+    });
+  }).catch(()=>{});
+}
+
 async function enterServer(sid){
   if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
   if(serverPlayersRef) serverPlayersRef.off();
@@ -751,18 +771,18 @@ async function enterServer(sid){
   $('chatLog').textContent = 'Nenhuma mensagem recente';
   updateChatBtn();
 
-  joinedAt = Date.now();
+  joinedAt = serverNow();
   voiceSessionId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2,6)}`;
   currentServer = sid;
   dbg('ROOM', `entrou em ${sid}`);
-  await db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
-  const oldVoiceSnap = await db.ref(`salas/${sid}/voice`).once('value').catch(()=>null);
-  if(oldVoiceSnap && oldVoiceSnap.exists()){
-    const vData = oldVoiceSnap.val() || {};
-    await Promise.all(Object.keys(vData).map(otherId =>
-      otherId !== myId ? db.ref(`salas/${sid}/voice/${otherId}/peers/${myId}`).remove().catch(()=>{}) : Promise.resolve()
-    ));
-  }
+
+  spawn();
+  $('lobby').style.display = 'none';
+  $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('trocar').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
+  $('micBtn').style.display = 'grid';
+  $('ag').style.display = $('pu').style.display = 'block';
+
+  cleanupOldVoiceInBackground(sid);
 
   serverPlayersRef = db.ref(`salas/${sid}/players`);
   serverChatRef = db.ref(`salas/${sid}/chat`).orderByChild('ts').startAt(joinedAt);
@@ -771,13 +791,24 @@ async function enterServer(sid){
   db.ref(`salas/${sid}/voice/${myId}`).onDisconnect().remove();
   attachVoiceSignaling(sid);
 
+  myPlayerRef.set({
+    nick: myNick,
+    x: +man.position.x.toFixed(2), y: +man.position.y.toFixed(2), z: +man.position.z.toFixed(2),
+    ry: +man.rotation.y.toFixed(2), sp: 0,
+    air: 0, crouch: 0, dead: 0, micOn: 0,
+    bubble: '', bubbleUntil: 0,
+    dog: { x:+dog.position.x.toFixed(2), y:+dog.position.y.toFixed(2), z:+dog.position.z.toFixed(2), ry:+dog.rotation.y.toFixed(2), swim:0 },
+    ts: firebase.database.ServerValue.TIMESTAMP
+  }).catch(()=>{});
+
   serverPlayersRef.on('value', async snap=>{
     const data = snap.val() || {};
     const seen = new Set();
     let count = 0;
+    const now = serverNow();
     for(const [id, d] of Object.entries(data)){
       if(!d || id===myId) continue;
-      if(Date.now() - (d.ts||0) > 25000) continue;
+      if(now - (d.ts||0) > 25000) continue;
       seen.add(id); count++;
       const e = ensureRemote(id, d.nick || '??????????');
       e.nick = d.nick || e.nick;
@@ -816,12 +847,6 @@ async function enterServer(sid){
     log.appendChild(row);
     if(nearBottom) log.scrollTop = log.scrollHeight;
   });
-
-  spawn();
-  $('lobby').style.display = 'none';
-  $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('trocar').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
-  $('micBtn').style.display = 'grid';
-  $('ag').style.display = $('pu').style.display = 'block';
 }
 
 $('trocar').onclick = ()=>{
@@ -958,7 +983,8 @@ if(uiTimer >= 0.5 && logOpen){ uiTimer = 0; updateVoiceStatus(); }
 
 if(currentServer && myPlayerRef){
   netTimer += dt;
-  if(netTimer >= 0.09){
+  const syncInterval = batataMode ? 0.25 : 0.18;
+  if(netTimer >= syncInterval){
     netTimer = 0;
     myPlayerRef.set({
       nick: myNick,
