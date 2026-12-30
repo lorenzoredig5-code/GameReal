@@ -1,1028 +1,927 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ventilador Call — Voz e Vídeo em Grupo</title>
-  <style>
-    :root {
-      --bg: #0b0f17;
-      --card: #131a26;
-      --text: #eef2ff;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --green: #16a34a;
-      --red: #dc2626;
-      --amber: #d97706;
-      --border: rgba(255,255,255,0.08);
-    }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      background: var(--bg);
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      padding: 16px;
-    }
-    .card {
-      width: 100%;
-      max-width: 440px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 24px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
-    }
-    h1, h2 { margin: 0 0 8px; font-size: 1.35rem; }
-    p { margin: 0 0 16px; color: var(--muted); font-size: 0.92rem; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
-    input {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(0,0,0,0.25);
-      color: var(--text);
-      font-size: 1rem;
-      margin-bottom: 12px;
-    }
-    button {
-      width: 100%;
-      padding: 12px;
-      border: 0;
-      border-radius: 12px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      color: #fff;
-      background: var(--accent);
-    }
-    button.green { background: var(--green); }
-    button.blue { background: #2563eb; }
-    button.red { background: var(--red); }
-    button.amber { background: var(--amber); }
-    button.ghost {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-    .stack { display: flex; flex-direction: column; gap: 10px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .row > button { flex: 1 1 110px; }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 18px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    .badge {
-      background: rgba(59,130,246,0.18);
-      color: #93c5fd;
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-    }
-    .hidden { display: none; }
-    .status { margin-top: 12px; font-size: 0.9rem; color: var(--muted); min-height: 20px; word-break: break-word; }
-    .call-box { text-align: center; padding: 6px 0; }
-    .caller-num { font-size: 1.45rem; font-weight: 700; margin: 6px 0 8px; }
-    .invite-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Vila da Fogueira MP</title>
+<style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#141b2d;font:600 14px system-ui;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}
+div,button,input{position:fixed;box-sizing:border-box}
+#fsBtn{top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:50;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;border:1px solid #fff4;background:#0b101be0;color:#fff;cursor:pointer}
+#lobby{inset:0;z-index:30;background:radial-gradient(circle at top,#27314d,#0f1422 72%);display:grid;place-items:center;padding:18px;overflow:auto;touch-action:auto}
+.panel{position:static;width:min(760px,100%);background:#0c111cd9;border:1px solid #fff2;border-radius:16px;padding:18px;box-shadow:0 20px 60px #0009}
+.top{position:static;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:14px}
+.servers{position:static;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.srv{position:static;background:#171f33;border:1px solid #fff2;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.srv-h{position:static;display:flex;justify-content:space-between;align-items:center}
+.nicks{position:static;display:flex;flex-wrap:wrap;gap:5px;min-height:26px}
+.chip{position:static;background:#0006;border:1px solid #fff1;border-radius:999px;padding:2px 8px;font-size:12px;color:#dbe7ff}
+.srv-a{position:static;display:flex;gap:8px;align-items:center;margin-top:auto}
+.btn{position:static;width:auto;height:auto;border-radius:10px;padding:8px 12px;border:1px solid #fff4;background:#2962ff;color:#fff;cursor:pointer;font-size:13px}
+.btn.sec{background:#fff1}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden;display:none}#hp div{position:static;height:100%;background:#e8553d}
+#hud{top:calc(34px + env(safe-area-inset-top,0px));left:14px;background:#0007;padding:5px 9px;border-radius:8px;font-size:12px;line-height:1.35;display:none}
+#trocar{top:calc(12px + env(safe-area-inset-top,0px));right:108px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;display:none}
+#logToggle{top:calc(12px + env(safe-area-inset-top,0px));right:204px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;z-index:25;display:none}
+#debugPanel{top:calc(52px + env(safe-area-inset-top,0px));right:12px;width:min(360px,calc(100vw - 24px));max-height:52vh;display:none;flex-direction:column;gap:6px;z-index:35;background:#080d17f0;border:1px solid #fff3;border-radius:12px;padding:10px;touch-action:auto;box-shadow:0 12px 32px #000a}
+#voiceStatus{position:static;font-size:11px;line-height:1.35;color:#9fd3ff;background:#0006;border-radius:8px;padding:6px 8px;white-space:pre-wrap;font-family:ui-monospace,monospace}
+#logActions{position:static;display:flex;gap:6px}
+#logBox{position:static;flex:1;min-height:110px;max-height:28vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#05080f;border:1px solid #fff2;border-radius:8px;padding:7px 8px;font:11px/1.35 ui-monospace,monospace;color:#d6f5d6;user-select:text;-webkit-user-select:text;display:flex;flex-direction:column;gap:2px}
+#micBtn{left:14px;bottom:calc(212px + env(safe-area-inset-bottom,0px));width:48px;height:48px;border-radius:10px;border:3px solid #fff;background:#d93829;color:#fff;display:none;place-items:center;z-index:22;cursor:pointer;box-shadow:0 6px 18px #0008}
+#micBtn.on{background:#1fb855}
+#micBtn svg{width:24px;height:24px;fill:currentColor}
+#chatToggle{left:72px;bottom:calc(212px + env(safe-area-inset-bottom,0px));width:auto;height:48px;border-radius:10px;padding:0 14px;font-size:13px;z-index:20;display:none}
+#chat{left:14px;bottom:calc(268px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 28px));display:none;flex-direction:column;gap:6px;touch-action:auto;z-index:25}
+#chatLog{position:static;height:175px;max-height:40vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#3a3e46;border:1px solid #fff3;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.4;user-select:text;-webkit-user-select:text;display:flex;flex-direction:column;gap:4px}
+#chatLog.empty{background:#2b303a;color:#aeb5c2}
+#chatRow{position:static;display:flex;gap:6px}
+#chatIn{position:static;flex:1;min-width:0;border-radius:9px;border:1px solid #fff3;background:#0b101bf2;color:#fff;padding:8px 10px;font:inherit;user-select:text;-webkit-user-select:text}
+#chatSend{position:static;width:auto;height:auto;border-radius:9px;padding:8px 12px;font-size:12px}
+#joy{left:22px;bottom:calc(28px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:#fff2;border:2px solid #fff6;display:none}#knob{left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#fffb}
+button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;background:#0005;color:#fff;font:inherit;right:20px;bottom:calc(30px + env(safe-area-inset-bottom,0px));display:none}#ag{right:108px}button.on{background:#e8a33dcc}
+#dmg{inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #c0180a;opacity:0}#fim{inset:0;background:#000b;display:none;place-content:center;text-align:center}#fim button{position:static;width:200px;height:52px;border-radius:12px;margin-top:14px}</style></head><body>
 
-    /* GRADE DE QUADRADINHOS */
-    .tiles-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin: 12px 0 14px;
-    }
-    .tile {
-      position: relative;
-      aspect-ratio: 4 / 3;
-      border-radius: 14px;
-      background: #070b12;
-      border: 1px solid var(--border);
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .tile video { width: 100%; height: 100%; object-fit: cover; }
-    .tile.self video { transform: scaleX(-1); }
-    .tile-tag {
-      position: absolute;
-      left: 8px;
-      bottom: 8px;
-      background: rgba(0,0,0,0.68);
-      padding: 4px 8px;
-      border-radius: 8px;
-      font-size: 0.76rem;
-      font-weight: 600;
-    }
-    .tile-slot {
-      position: absolute;
-      right: 8px;
-      top: 8px;
-      background: rgba(59,130,246,0.28);
-      color: #bfdbfe;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-    }
-    .tile-muted {
-      position: absolute;
-      left: 8px;
-      top: 8px;
-      background: rgba(217,119,6,0.88);
-      color: #fff;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-    }
+<button id="fsBtn">Tela cheia</button>
 
-    /* PAINEL ADICIONAR PESSOA */
-    .add-panel {
-      background: rgba(255,255,255,0.04);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 12px;
-      text-align: left;
-    }
-
-    /* QUARADINHO FLUTUANTE (INDICADOR DE CHAMADA ATIVA) */
-    .pip-pill {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      width: 118px;
-      height: 86px;
-      border-radius: 16px;
-      background: #101827;
-      border: 2px solid var(--green);
-      box-shadow: 0 14px 34px rgba(0,0,0,0.6);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      z-index: 50;
-      cursor: pointer;
-    }
-    .pip-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--green);
-    }
-    .pip-title { font-size: 0.78rem; font-weight: 700; }
-    .pip-count { font-size: 0.72rem; color: var(--muted); }
-
-    /* SLIDE TO ANSWER / DECLINE */
-    .slide-track {
-      position: relative;
-      height: 68px;
-      border-radius: 999px;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 10px;
-      overflow: hidden;
-      user-select: none;
-      touch-action: none;
-    }
-    .slide-side {
-      width: 58px;
-      height: 50px;
-      border-radius: 999px;
-      display: grid;
-      place-items: center;
-      font-size: 0.72rem;
-      font-weight: 700;
-      z-index: 1;
-      pointer-events: none;
-    }
-    .slide-accept { background: rgba(22, 163, 74, 0.28); color: #86efac; border: 1px solid rgba(22, 163, 74, 0.55); }
-    .slide-decline { background: rgba(220, 38, 38, 0.28); color: #fca5a5; border: 1px solid rgba(220, 38, 38, 0.55); }
-    .slide-knob {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 56px;
-      height: 56px;
-      border-radius: 999px;
-      background: #eef2ff;
-      color: #0b0f17;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 1.15rem;
-      transform: translate(-50%, -50%);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-      cursor: grab;
-      z-index: 2;
-      transition: background 0.15s ease, transform 0.15s ease;
-    }
-    .slide-knob.dragging { cursor: grabbing; transition: none; }
-    .slide-knob.accept-ready { background: var(--green); color: #fff; }
-    .slide-knob.decline-ready { background: var(--red); color: #fff; }
-    .slide-hint { margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
-  </style>
-</head>
-<body>
-  <div id="authScreen" class="card">
-    <h1>Criar número e senha</h1>
-    <p>Sua sessão fica salva neste aparelho mesmo se atualizar ou fechar o site.</p>
-    <label for="authPhone">Seu número</label>
-    <input id="authPhone" type="tel" placeholder="Ex: 96999999999" autocomplete="tel" />
-    <label for="authPass">Senha</label>
-    <input id="authPass" type="password" placeholder="Crie ou digite sua senha" autocomplete="current-password" />
-    <button id="authSubmit">Continuar</button>
-    <div id="authStatus" class="status"></div>
-  </div>
-
-  <div id="dialerScreen" class="card hidden">
-    <div class="topbar">
-      <div>
-        <div style="font-size:0.8rem;color:var(--muted);">Meu número</div>
-        <div id="myNumberBadge" class="badge">---</div>
+<div id="lobby">
+  <div class="panel">
+    <div class="top">
+      <div style="position:static">
+        <h2 style="margin:0 0 4px">Vila da Fogueira — Servidores</h2>
+        <div id="myNickInfo" style="position:static;font-size:12px;color:#ffd08a"></div>
       </div>
-      <button id="notifBtn" class="ghost" style="width:auto;margin:0;padding:8px 12px;font-size:0.82rem;">
-        Ativar notificações
-      </button>
-    </div>
-
-    <h2>Fazer chamada</h2>
-    <p>Digite o número e escolha o tipo de ligação.</p>
-    <label for="targetPhone">Número para ligar</label>
-    <input id="targetPhone" type="tel" placeholder="Ex: 96988888888" />
-    <div class="stack">
-      <button id="callAudioBtn" class="green">Ligar por chamada</button>
-      <button id="callVideoBtn" class="blue">Ligar por chamada de vídeo</button>
-    </div>
-    <div id="dialerStatus" class="status"></div>
-  </div>
-
-  <div id="incomingScreen" class="card hidden">
-    <div class="call-box">
-      <div id="incomingTypeLabel" style="color:var(--muted);">Chamada recebida</div>
-      <div id="incomingNumber" class="caller-num">---</div>
-      <div id="incomingExtra" class="invite-sub"></div>
-      <div id="slideTrack" class="slide-track">
-        <div class="slide-side slide-accept">VERDE</div>
-        <div id="slideKnob" class="slide-knob">↔</div>
-        <div class="slide-side slide-decline">VERM.</div>
-      </div>
-      <div class="slide-hint">Arraste para a <b>esquerda</b> (verde) para atender • <b>direita</b> (vermelho) para recusar</div>
-    </div>
-  </div>
-
-  <div id="outgoingScreen" class="card hidden">
-    <div class="call-box">
-      <div style="color:var(--muted);">Chamando...</div>
-      <div id="outgoingNumber" class="caller-num">---</div>
-      <button id="cancelOutBtn" class="red">Cancelar</button>
-    </div>
-  </div>
-
-  <div id="activeCallScreen" class="card hidden">
-    <div class="call-box">
-      <div class="topbar" style="margin-bottom:10px;padding-bottom:8px;">
-        <div style="font-size:0.85rem;color:var(--muted);">Sala: <span id="roomLabel">---</span></div>
-        <button id="minimizeBtn" class="ghost" style="width:auto;padding:6px 10px;font-size:0.8rem;">Minimizar</button>
-      </div>
-
-      <div id="addPersonPanel" class="add-panel hidden">
-        <label for="invitePhone">Número para adicionar na chamada</label>
-        <input id="invitePhone" type="tel" placeholder="Ex: 96977777777" />
-        <div class="row">
-          <button id="sendInviteBtn" class="blue">Convidar</button>
-          <button id="closeInviteBtn" class="ghost">Fechar</button>
-        </div>
-        <div id="inviteStatus" class="status" style="margin-top:6px;"></div>
-      </div>
-
-      <div id="tilesGrid" class="tiles-grid"></div>
-
-      <div class="row">
-        <button id="addPersonBtn" class="blue">+ Adicionar pessoa</button>
-        <button id="muteBtn" class="amber">Silenciar</button>
-        <button id="hangupBtn" class="red">Desligar</button>
+      <div style="position:static;display:flex;gap:8px;padding-right:86px">
+        <button class="btn sec" id="btnNewSrv">+ Novo servidor</button>
       </div>
     </div>
+    <div class="servers" id="srvList"></div>
   </div>
+</div>
 
-  <div id="floatingCallTile" class="pip-pill hidden" title="Toque para voltar à chamada">
-    <div class="pip-dot"></div>
-    <div class="pip-title">Em chamada</div>
-    <div id="pipCountText" class="pip-count">1 pessoa</div>
+<div id="dmg"></div>
+<div id="hp"><div></div></div>
+<div id="hud"></div>
+<button id="logToggle" class="btn sec">Log</button>
+<button id="trocar" class="btn sec">Servidores</button>
+
+<div id="debugPanel">
+  <div id="voiceStatus">VOZ: aguardando sala...</div>
+  <div id="logActions">
+    <button class="btn sec" id="btnClearLog" style="padding:5px 9px;font-size:11px">Limpar</button>
+    <button class="btn sec" id="btnCopyLog" style="padding:5px 9px;font-size:11px">Copiar</button>
+    <button class="btn" id="btnForceVoice" style="padding:5px 9px;font-size:11px">Reconectar voz</button>
   </div>
+  <div id="logBox"></div>
+</div>
 
-  <div id="audioContainer"></div>
+<button id="micBtn" title="Chat de voz (proximidade)" aria-label="Microfone">
+  <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+</button>
 
-  <script type="module">
-    // >>> COLE SEU VALOR AQUI (VAPID key pública) <<<
-    const VAPID_PUBLIC_KEY = "A79502A8-D1F4-4436-8636-EB609775F469";
+<button id="chatToggle" class="btn sec">Chat</button>
+<div id="chat">
+  <div id="chatLog" class="empty">Nenhuma mensagem recente</div>
+  <div id="chatRow">
+    <input id="chatIn" maxlength="120" placeholder="Digite aqui...">
+    <button id="chatSend" class="btn">Enviar</button>
+  </div>
+</div>
 
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
-    import {
-      getDatabase, ref, set, get, push, onValue, onChildAdded, update, remove
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
-    import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
+<div id="joy"><div id="knob"></div></div>
+<button id="ag" class="ctrl">Agachar</button>
+<button id="pu" class="ctrl">Pular</button>
+<div id="fim"><h2>Você morreu queimado</h2><button id="re">Renascer</button></div>
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyArC872DnSB3EBLNpl-Lxajo9rEbS2UlCc",
-      authDomain: "ventilador-pay.firebaseapp.com",
-      databaseURL: "https://ventilador-pay-default-rtdb.firebaseio.com",
-      projectId: "ventilador-pay",
-      storageBucket: "ventilador-pay.firebasestorage.app",
-      messagingSenderId: "466899508532",
-      appId: "1:466899508532:web:54c147a36cc115039e5961",
-      measurementId: "G-DBLHR13NDB"
-    };
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Reflector.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
-    const app = initializeApp(firebaseConfig);
-    try { getAnalytics(app); } catch (_) {}
-    const db = getDatabase(app);
+<script>
+const MAX_PLAYERS = 10;
+const BUBBLE_MS = 5000;
+const VOICE_MAX_DIST = 35;
+const DEFAULT_SERVERS = ['srv-1','srv-2','srv-3','srv-4','srv-5','srv-6'];
 
-    const SESSION_KEY = "ventilador_call_session_v1";
-    const screens = {
-      auth: document.getElementById("authScreen"),
-      dialer: document.getElementById("dialerScreen"),
-      incoming: document.getElementById("incomingScreen"),
-      outgoing: document.getElementById("outgoingScreen"),
-      active: document.getElementById("activeCallScreen")
-    };
+const firebaseConfig = {
+  apiKey: "AIzaSyArC872DnSB3EBLNpl-Lxajo9rEbS2UlCc",
+  authDomain: "ventilador-pay.firebaseapp.com",
+  databaseURL: "https://ventilador-pay-default-rtdb.firebaseio.com",
+  projectId: "ventilador-pay",
+  storageBucket: "ventilador-pay.firebasestorage.app",
+  messagingSenderId: "466899508532",
+  appId: "1:466899508532:web:54c147a36cc115039e5961",
+  measurementId: "G-DBLHR13NDB"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
 
-    const authPhone = document.getElementById("authPhone");
-    const authPass = document.getElementById("authPass");
-    const authSubmit = document.getElementById("authSubmit");
-    const authStatus = document.getElementById("authStatus");
-    const myNumberBadge = document.getElementById("myNumberBadge");
-    const notifBtn = document.getElementById("notifBtn");
-    const targetPhone = document.getElementById("targetPhone");
-    const callAudioBtn = document.getElementById("callAudioBtn");
-    const callVideoBtn = document.getElementById("callVideoBtn");
-    const dialerStatus = document.getElementById("dialerStatus");
-    const incomingTypeLabel = document.getElementById("incomingTypeLabel");
-    const incomingNumber = document.getElementById("incomingNumber");
-    const incomingExtra = document.getElementById("incomingExtra");
-    const slideTrack = document.getElementById("slideTrack");
-    const slideKnob = document.getElementById("slideKnob");
-    const outgoingNumber = document.getElementById("outgoingNumber");
-    const cancelOutBtn = document.getElementById("cancelOutBtn");
-    const roomLabel = document.getElementById("roomLabel");
-    const minimizeBtn = document.getElementById("minimizeBtn");
-    const addPersonBtn = document.getElementById("addPersonBtn");
-    const addPersonPanel = document.getElementById("addPersonPanel");
-    const invitePhone = document.getElementById("invitePhone");
-    const sendInviteBtn = document.getElementById("sendInviteBtn");
-    const closeInviteBtn = document.getElementById("closeInviteBtn");
-    const inviteStatus = document.getElementById("inviteStatus");
-    const tilesGrid = document.getElementById("tilesGrid");
-    const muteBtn = document.getElementById("muteBtn");
-    const hangupBtn = document.getElementById("hangupBtn");
-    const floatingCallTile = document.getElementById("floatingCallTile");
-    const pipCountText = document.getElementById("pipCountText");
-    const audioContainer = document.getElementById("audioContainer");
+const $=id=>document.getElementById(id);
 
-    let currentUser = null;
-    let currentRoomId = null;
-    let currentCallType = "audio";
-    let localStream = null;
-    let isMuted = false;
-    let isMinimized = false;
-    let incomingInvite = null;
+/* Logger completo na tela */
+const logLines = [];
+function dbg(tag, msg){
+  const t = new Date().toTimeString().slice(0,8);
+  const line = `[${t}] ${tag}: ${msg}`;
+  logLines.push(line);
+  if(logLines.length > 220) logLines.shift();
+  const box = $('logBox');
+  if(box){
+    const div = document.createElement('div');
+    div.style.position = 'static';
+    div.textContent = line;
+    box.appendChild(div);
+    while(box.children.length > 220) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+}
+window.addEventListener('error', e => dbg('ERR', `${e.message} @${e.lineno}`));
+window.addEventListener('unhandledrejection', e => dbg('PROM_ERR', String(e.reason && e.reason.message || e.reason)));
 
-    let roomOrder = [];
-    let participantsData = {};
-    let peers = {};
-    let unsubRoom = null;
-    let unsubSignals = null;
-    let unsubOutgoing = null;
+let logOpen = false;
+$('logToggle').onclick = ()=>{
+  logOpen = !logOpen;
+  $('debugPanel').style.display = logOpen ? 'flex' : 'none';
+  $('logToggle').textContent = logOpen ? 'Fechar log' : 'Log';
+  if(logOpen) $('logBox').scrollTop = $('logBox').scrollHeight;
+};
+$('btnClearLog').onclick = ()=>{ logLines.length = 0; $('logBox').innerHTML = ''; dbg('LOG', 'limpo'); };
+$('btnCopyLog').onclick = async ()=>{
+  try{ await navigator.clipboard.writeText(logLines.join('\n')); dbg('LOG', 'copiado'); }
+  catch(_){ dbg('LOG', 'falha ao copiar'); }
+};
 
-    // Toque evoluído (estilo Meet + vibração opcional)
-    let ringCtx = null;
-    let ringTimeout = null;
-    let ringStopped = true;
+const fsBtn=$('fsBtn');
+function syncFsLabel(){ fsBtn.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; }
+fsBtn.onclick = async ()=>{
+  try{
+    if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    else await document.exitFullscreen();
+  }catch(_){}
+  syncFsLabel();
+};
+document.addEventListener('fullscreenchange', syncFsLabel);
 
-    function playToneLayer(freq, startTime, duration, peakGain = 0.055, type = "sine") {
-      const osc = ringCtx.createOscillator();
-      const filter = ringCtx.createBiquadFilter();
-      const gain = ringCtx.createGain();
+function genNick10(){
+  let s='';
+  const arr=new Uint32Array(10);
+  crypto.getRandomValues(arr);
+  for(let i=0;i<10;i++) s += (arr[i]%10);
+  if(s[0]==='0') s = (1+(arr[0]%9)) + s.slice(1);
+  return s;
+}
+const myNick = localStorage.getItem('vila_nick10') || (()=>{const n=genNick10();localStorage.setItem('vila_nick10',n);return n;})();
+const myId = localStorage.getItem('vila_uid') || (()=>{const u='p_'+genNick10()+'_'+Math.random().toString(36).slice(2,6);localStorage.setItem('vila_uid',u);return u;})();
+$('myNickInfo').textContent = `Nick automático: ${myNick} • Máx: ${MAX_PLAYERS} jogadores/servidor`;
+dbg('INIT', `id=${myId.slice(0,12)} nick=${myNick} proto=${location.protocol}`);
 
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, startTime);
+const T=THREE,R=Math.random,S=Math.sin,C=Math.cos,cl=T.MathUtils.clamp,V=(x,y,z)=>new T.Vector3(x,y,z);
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.35));ren.setSize(innerWidth,innerHeight);ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;document.body.prepend(ren.domElement);
+const sc=new T.Scene,cam=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,2500);sc.fog=new T.FogExp2(0x9a7a80,.0045);
 
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(2400, startTime);
+const hs=(x,y)=>{const n=S(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
+function ns(x,y){const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g),L=T.MathUtils.lerp;return L(L(hs(i,j),hs(i+1,j),u),L(hs(i,j+1),hs(i+1,j+1),u),v)}
+const fbm=(x,y)=>ns(x,y)*.55+ns(x*2.1,y*2.1)*.3+ns(x*4.3,y*4.3)*.15;
 
-      gain.gain.setValueAtTime(0.0001, startTime);
-      gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.045);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+function mat(c1,c2,rep,str,freq,brick){const N=256,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c},cs=[mk(),mk(),mk()],d=cs.map(c=>c.getContext('2d').createImageData(N,N)),H=new Float32Array(N*N),a=new T.Color(c1),b=new T.Color(c2);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){let h=fbm(x/N*freq,y/N*freq);if(brick&&(y%32<3||(x+(y/32&1)*32)%64<3))h=0;H[y*N+x]=h}
+const g=(x,y)=>H[((y+N)%N)*N+(x+N)%N];
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=(y*N+x)*4,h=g(x,y),n=V((g(x-1,y)-g(x+1,y))*str,(g(x,y+1)-g(x,y-1))*str,1).normalize(),c=a.clone().lerp(b,h),r=255*(.95-h*.3);
+d[0].data.set([c.r*255,c.g*255,c.b*255,255],i);d[1].data.set([n.x*127+128,n.y*127+128,n.z*127+128,255],i);d[2].data.set([r,r,r,255],i)}
+const t=cs.map((c,k)=>{c.getContext('2d').putImageData(d[k],0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;if(!k)t.encoding=T.sRGBEncoding;return t});
+return new T.MeshStandardMaterial({map:t[0],normalMap:t[1],roughnessMap:t[2]})}
 
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ringCtx.destination);
+const sunD=V(-.6,.22,.75).normalize();
+const sky=new T.Mesh(new T.SphereGeometry(1500,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{s:{value:sunD},t:{value:0}},
+vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:`uniform vec3 s;uniform float t;varying vec3 d;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+void main(){vec3 v=normalize(d);float y=max(v.y,0.),k=max(dot(v,s),0.);vec3 c=mix(vec3(.75,.32,.2),vec3(.07,.14,.36),pow(y,.45));c+=vec3(1.,.45,.15)*pow(k,8.)*.6+vec3(20.,11.,5.)*smoothstep(.9994,.9997,k);
+vec2 p=v.xz/(y+.12)*2.+t*.01;float q=n(p)*.6+n(p*3.)*.3+n(p*9.)*.1;c=mix(c,vec3(.9,.42,.38),smoothstep(.52,.8,q)*smoothstep(0.,.2,y)*.7);gl_FragColor=vec4(c,1.);}`}));
+sc.add(sky);{const e=new T.Scene;e.add(sky.clone());sc.environment=new T.PMREMGenerator(ren).fromScene(e,0,1,2000).texture}
+sc.add(new T.HemisphereLight(0x8fa4e0,0x4a3522,.45));
+const sun=new T.DirectionalLight(0xffb070,2.2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;sun.shadow.normalBias=.04;Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,far:150});sc.add(sun,sun.target);
 
-      osc.start(startTime);
-      osc.stop(startTime + duration + 0.03);
+const lx=16,lz=10,lr=8;
+function hgt(x,z){const r=Math.hypot(x,z),k=cl((r-45)/90,0,1),l=cl((lr+2-Math.hypot(x-lx,z-lz))/3,0,1);return k*(fbm(x*.008+9,z*.008)*55-18+fbm(x*.05,z*.05)*3)-l*1.6}
+const sh=(m,p=sc)=>{m.castShadow=m.receiveShadow=true;p.add(m);return m};
+const M=(g,m,x,y,z,p)=>{const o=sh(new T.Mesh(g,m),p);o.position.set(x,y,z);return o};
+{const g=new T.PlaneGeometry(1200,1200,240,240);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,hgt(p.getX(i),p.getZ(i)));g.computeVertexNormals();const m=new T.Mesh(g,mat(0x35451f,0x8a7a45,220,4,14));m.receiveShadow=true;sc.add(m)}
+
+const WH=`uniform float t;uniform vec4 r[12];float fo;float H(vec2 p){float h=.018*sin(p.x*1.7+t*1.6)+.012*sin(p.y*2.9-t*2.1)+.008*sin((p.x+p.y)*4.7+t*3.);for(int i=0;i<12;i++){float a=t-r[i].z;if(a>0.&&a<4.){float d=distance(p,r[i].xy)-a*2.;float k=r[i].w*exp(-d*d*4.)*exp(-a*1.2);h+=.08*k*sin(d*11.);fo+=k*.25;}}return h;}`;
+const lago=new T.Reflector(new T.RingGeometry(.01,lr+1,84,42),{textureWidth:512,textureHeight:512,clipBias:.003,shader:{uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},t:{value:0},s:{value:sunD},r:{value:[...Array(12)].map(()=>new T.Vector4(0,0,-9,0))}},
+vertexShader:WH+'uniform mat4 textureMatrix;varying vec4 q;varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;vec3 v=position;v.z+=H(w.xz);q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}',
+fragmentShader:WH+`uniform sampler2D tDiffuse;uniform vec3 s;varying vec4 q;varying vec3 w;void main(){vec2 p=w.xz;float h=H(p),f0=fo;vec3 n=normalize(vec3(h-H(p+vec2(.05,0)),.05,h-H(p+vec2(0,.05))));n.xz+=.04*vec2(sin(p.x*9.+p.y*4.+t*4.),sin(p.y*11.-p.x*3.-t*3.5));n=normalize(n);vec3 v=normalize(cameraPosition-w);float F=.06+.94*pow(1.-max(dot(n,v),0.),4.);vec4 u=q;u.xy+=n.xz*u.w*.12;vec3 c=mix(vec3(.008,.06,.075),texture2DProj(tDiffuse,u).rgb,clamp(F+.25,0.,1.));c+=pow(max(dot(reflect(-v,n),s),0.),220.)*vec3(12,7,3);float d=distance(p,vec2(16,10));float foam=smoothstep(7.3,8.4,d)*smoothstep(.3,1.,sin(d*9.-t*2.+sin(p.x*3.)*2.+sin(p.y*4.)))+f0;c=mix(c,vec3(.75,.8,.85),clamp(foam,0.,.8));gl_FragColor=vec4(c,mix(.68,1.,F));}`}});
+lago.material.transparent=true;lago.rotation.x=-Math.PI/2;lago.position.set(lx,-.35,lz);sc.add(lago);
+let ri=0;const rip=(x,z,k)=>lago.material.uniforms.r.value[ri++%12].set(x,z,t,k);
+
+function inst(g,m,n,fn){const o=new T.InstancedMesh(g,m,n),d=new T.Object3D;for(let i=0;i<n;i++){let x,z;do{x=(R()-.5)*1100;z=(R()-.5)*1100}while(Math.hypot(x,z)<28);if(i<n/3&&fn.near){const a=R()*7,r=4+R()*40;x=C(a)*r;z=S(a)*r;if(Math.hypot(x-lx,z-lz)<lr+2)x-=30}fn(d,x,z,i);d.updateMatrix();o.setMatrixAt(i,d.matrix)}o.receiveShadow=true;sc.add(o);return o}
+const trees=[];for(let i=0;i<1000;i++){const a=R()*7,r=30+R()*R()*520;trees.push([C(a)*r,S(a)*r,.7+R()])}
+function mg(l){const a={position:[],normal:[],uv:[]},o=new T.Object3D;l.forEach(([g,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1])=>{const h=g.index?g.toNonIndexed():g.clone();o.position.set(x,y,z);o.rotation.set(rx,ry,rz,'YZX');o.scale.set(sx,sy,sz);o.updateMatrix();h.applyMatrix4(o.matrix);for(const k in a)for(const v of h.attributes[k].array)a[k].push(v)});const r=new T.BufferGeometry;for(const k in a)r.setAttribute(k,new T.Float32BufferAttribute(a[k],k=='uv'?2:3));return r}
+const lc=document.createElement('canvas');lc.width=lc.height=256;{const c=lc.getContext('2d');for(let i=0;i<900;i++){const x=R()*240,w=(1-x/300)*100,y=128+(R()-.5)*w*.6;c.strokeStyle=`hsl(${85+R()*45},${35+R()*25}%,${14+R()*22}%)`;c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(x+14+R()*16,y+(R()-.5)*60);c.stroke()}c.fillStyle='#4a321f';c.fillRect(0,125,220,6)}
+const lt=new T.CanvasTexture(lc);lt.encoding=T.sRGBEncoding;const leaf=new T.MeshStandardMaterial({map:lt,alphaTest:.4,side:T.DoubleSide,roughness:.85});
+const card=new T.PlaneGeometry(1,1);card.rotateX(-Math.PI/2);card.translate(.5,0,0);const br=[];
+for(let i=0;i<13;i++){const L=2.7*(1-i/15);for(let k=0;k<6;k++)br.push([card,0,1.6+i*.45+R()*.2,0,(R()-.5)*.5,k*1.047+i*.6+R()*.4,-.34+R()*.15,L,1,L*.85])}
+for(let k=0;k<3;k++)br.push([card,0,6.6,0,0,k*2.1,1.4,1.4,1,.8]);
+const place=(d,x,z,i)=>{const[a,b,s]=trees[i];d.position.set(a,hgt(a,b)-.1,b);d.scale.setScalar(s);d.rotation.y=i*2.4};
+inst(new T.CylinderGeometry(.04,.28,7,10).translate(0,3.5,0),mat(0x22150c,0x6b4a2e,2,8,28),trees.length,place).castShadow=true;
+const crown=inst(mg(br),leaf,trees.length,place);crown.castShadow=true;for(let i=0;i<trees.length;i++)crown.setColorAt(i,new T.Color().setHSL(.2+R()*.12,.25,.65+R()*.3));
+const bl=new T.PlaneGeometry(.035,.55,1,3).translate(0,.275,0),bp=bl.attributes.position;for(let i=0;i<bp.count;i++){const k=bp.getY(i)/.55;bp.setX(i,bp.getX(i)*(1-k*.9));bp.setZ(i,k*k*.2)}bl.computeVertexNormals();
+const tuft=mg([0,1,2,3,4].map(i=>[bl,(R()-.5)*.25,0,(R()-.5)*.25,0,i*1.3,(R()-.5)*.4,1,.6+R()*.6,1]));
+const wind={value:0},gm=new T.MeshStandardMaterial({color:0x7d8c35,side:T.DoubleSide,roughness:.8});gm.onBeforeCompile=h=>{h.uniforms.wt=wind;h.vertexShader='uniform float wt;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(wt*1.8+instanceMatrix[3].x*.7+instanceMatrix[3].z)*position.y*position.y*.35;')};
+const gr=(d,x,z)=>{d.position.set(x,hgt(x,z),z);d.scale.setScalar(.6+R()*.6);d.rotation.y=R()*7};gr.near=1;inst(tuft,gm,6000,gr);
+const rk=new T.IcosahedronGeometry(.6,3),rp=rk.attributes.position;for(let i=0;i<rp.count;i++){const v=V().fromBufferAttribute(rp,i),n=.65+fbm(v.x*3+v.z,v.y*3)*.7;rp.setXYZ(i,v.x*n,v.y*n,v.z*n)}rk.computeVertexNormals();
+inst(rk,mat(0x45413c,0x99928a,2,8,20),380,(d,x,z)=>{d.position.set(x,hgt(x,z),z);d.scale.set(1+R(),R()*.7+.4,1+R());d.rotation.y=R()*7}).castShadow=true;
+
+const E=(r,m,x,y,z,p,sx=1,sy=1,sz=1)=>{const o=M(new T.SphereGeometry(r,16,12),m,x,y,z,p);o.scale.set(sx,sy,sz);return o};
+const dk=new T.MeshStandardMaterial({color:0xb08a40,metalness:.8,roughness:.35});const wall=mat(0x7a4a32,0xc08a62,2,5,18,1),roof=mat(0x3a1c18,0x8a3a28,3,7,16,1),wood=mat(0x2e1c10,0x70482a,1,5,30),glow=new T.MeshStandardMaterial({color:0x331800,emissive:0xffa640,emissiveIntensity:2.2}),boxes=[];
+const stone=mat(0x4a4640,0x8f877c,2,8,14,1),B=(w,h,d,m,x,y,z,p)=>M(new T.BoxGeometry(w,h,d),m,x,y,z,p);
+const tri=new T.ShapeGeometry(new T.Shape([[-2.5,0],[2.5,0],[0,1.8]].map(a=>new T.Vector2(...a))));
+[[0,13],[0,-13],[-13,0],[13,-3]].forEach(([x,z])=>{const g=new T.Group;g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);sc.add(g);
+B(6,3,5,wall,0,1.5,0,g);B(6.2,.45,5.2,stone,0,.2,0,g);
+[-1,1].forEach(a=>{B(6.6,.14,3.5,roof,0,4,a*1.4,g).rotation.x=a*.62;M(tri,wall,a*3,3,0,g).rotation.y=a*Math.PI/2;B(6.1,.18,.18,wood,0,2.95,a*2.52,g);[-1,1].forEach(b=>B(.22,3,.22,wood,a*3,1.5,b*2.5,g));B(6.6,.1,.12,wood,0,3,a*2.82,g)});
+B(6.7,.14,.3,wood,0,5,0,g);B(1.35,2.3,.08,wood,0,1.15,2.52,g);for(let i=0;i<5;i++)B(.2,2.1,.1,wood,-.44+i*.22,1.05,2.56,g);E(.05,dk,.35,1.05,2.64,g);
+B(1.7,.18,.7,stone,0,.09,2.95,g);
+[-1.95,1.95].forEach(a=>{B(1,.9,.06,glow,a,1.7,2.5,g);B(.05,.9,.08,wood,a,1.7,2.55,g);B(1,.05,.08,wood,a,1.7,2.55,g);[-.5,.5].forEach(b=>{B(.1,1,.14,wood,a+b,1.7,2.55,g);B(.38,.95,.07,wood,a+b*1.75,1.7,2.55,g)});B(1.15,.1,.2,wood,a,2.18,2.56,g);B(1.2,.1,.28,stone,a,1.2,2.6,g)});
+B(.65,2.4,.65,stone,1.8,4.4,-1,g);B(.85,.14,.85,stone,1.8,5.65,-1,g);
+const s=Math.abs(S(g.rotation.y))>.7;boxes.push([x,z,s?2.8:3.3,s?3.3:2.8])});
+
+for(let i=0;i<11;i++)M(new T.DodecahedronGeometry(.22),wall,C(i*.571)*.9,.1,S(i*.571)*.9);
+for(let i=0;i<6;i++){const l=M(new T.CylinderGeometry(.09,.11,1.2,7),wood,C(i*1.05)*.25,.35,S(i*1.05)*.25);l.rotation.set(-S(i*1.05)*.9,0,C(i*1.05)*.9)}
+const fl=new T.PointLight(0xff7a22,3,22,2);fl.position.set(0,1.3,0);fl.castShadow=true;fl.shadow.bias=-.004;sc.add(fl);
+function parts(n,size,color,add,life,rad,up){const g=new T.BufferGeometry,p=new Float32Array(n*3),a=[...Array(n)].map(()=>({t:R()*life}));g.setAttribute('position',new T.BufferAttribute(p,3));const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(1,'#fff0');x.fillStyle=q;x.fillRect(0,0,64,64);
+const m=new T.PointsMaterial({size,map:new T.CanvasTexture(c),color,transparent:true,opacity:add?.8:.18,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending});const o=new T.Points(g,m);o.frustumCulled=false;sc.add(o);
+return dt=>{a.forEach((e,i)=>{e.t+=dt;if(e.t>life||e.x===undefined){e.t%=life;const an=R()*7,r=R()*rad;e.x=C(an)*r;e.z=S(an)*r;e.v=up*(.6+R()*.7)}const k=e.t/life;p.set([e.x*(add?1-k*.7:1+k*3)+S(e.t*5+i)*.1*k,.3+e.v*e.t,e.z*(add?1-k*.7:1+k*3)],i*3)});g.attributes.position.needsUpdate=true}}
+const fx=[parts(75,.75,new T.Color(3,.9,.15),1,.8,.45,1.7),parts(40,.35,new T.Color(4,2.2,.5),1,.5,.2,1.8),parts(35,.09,new T.Color(6,2,.3),1,2.5,.4,1.6),parts(35,1.4,0x777070,0,5,.3,1.1)];
+
+const std=(c,r)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:r});
+const skin=mat(0xb87556,0xd29a7c,2,1,48),dark=std(0x2a1a14,.4),lip=std(0x9a5048,.5),shirt=mat(0x1f5c78,0x2e7896,3,2,90),pants=mat(0x2a2c36,0x44475a,3,3,90);
+const J=(p,x,y,z)=>{const g=new T.Group;g.position.set(x,y,z);p.add(g);return g};
+const bone=(p,a,b,len,m)=>{M(new T.CylinderGeometry(a,b,len,12,1,true),m,0,-len/2,0,p);E(a,m,0,0,0,p);E(b,m,0,-len,0,p)};
+
+function makeLabel(text){
+  const c=document.createElement('canvas');c.width=420;c.height=100;
+  const ctx=c.getContext('2d');
+  const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;
+  const matS=new T.SpriteMaterial({map:tex,transparent:true,depthTest:false});
+  const sp=new T.Sprite(matS);sp.scale.set(2.1,.5,1);
+  const set=(t)=>{
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.fillStyle='rgba(10,14,24,.75)';
+    ctx.beginPath();ctx.roundRect(14,14,c.width-28,c.height-28,18);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='700 30px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(t,c.width/2,c.height/2);
+    tex.needsUpdate=true;
+  };
+  set(text);
+  return {sprite:sp,set};
+}
+function makeBubble(){
+  const c=document.createElement('canvas');c.width=512;c.height=140;
+  const ctx=c.getContext('2d');
+  const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;
+  const matS=new T.SpriteMaterial({map:tex,transparent:true,depthTest:false});
+  const sp=new T.Sprite(matS);sp.scale.set(2.6,.71,1);sp.visible=false;
+  const set=(text)=>{
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath();ctx.roundRect(14,12,c.width-28,c.height-38,24);ctx.fill();
+    ctx.beginPath();ctx.moveTo(c.width/2-18,c.height-26);ctx.lineTo(c.width/2+18,c.height-26);ctx.lineTo(c.width/2,c.height-6);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#111622';ctx.font='700 28px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(text.slice(0,32),c.width/2,(c.height-26)/2+12);
+    tex.needsUpdate=true;
+  };
+  return {sprite:sp,set};
+}
+function makeMicSprite(){
+  const c=document.createElement('canvas');c.width=128;c.height=128;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#1fb855';
+  ctx.beginPath();ctx.arc(64,64,52,0,Math.PI*2);ctx.fill();
+  ctx.lineWidth=8;ctx.strokeStyle='#ffffff';ctx.stroke();
+  ctx.fillStyle='#ffffff';
+  ctx.beginPath();ctx.roundRect(48,30,32,46,16);ctx.fill();
+  ctx.beginPath();ctx.arc(64,68,24,0,Math.PI);ctx.lineWidth=7;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(64,92);ctx.lineTo(64,104);ctx.stroke();
+  const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;
+  const sp=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+  sp.scale.set(.56,.56,1);sp.visible=false;
+  return sp;
+}
+function makeCharacter(isRemote){
+  const root=new T.Group;
+  const shMat = isRemote ? std(0x5588aa,.6) : shirt;
+  const hips=J(root,0,.95,0);E(.16,pants,0,0,0,hips,1,.8,.72);
+  const spine=J(hips,0,.03,0);const tor=M(new T.LatheGeometry([[0,0],[.148,0],[.138,.12],[.165,.3],[.19,.42],[.17,.5],[.07,.56],[0,.56]].map(a=>new T.Vector2(...a)),18),shMat,0,0,0,spine);tor.scale.z=.68;
+  const neck=J(spine,0,.55,0);M(new T.CylinderGeometry(.052,.06,.11,12),skin,0,.03,0,neck);const head=J(neck,0,.17,0);
+  E(.115,skin,0,0,0,head,.92,1.12,1);E(.08,skin,0,-.058,.028,head,1,.85,1);E(.022,skin,0,-.012,.115,head,.8,1.5,1);E(.028,lip,0,-.058,.103,head,1.2,.25,.4);
+  [-1,1].forEach(s=>{E(.017,std(0xf4eee8,.2),s*.038,.012,.098,head,1.2,.75,.6);E(.008,dark,s*.038,.012,.109,head);E(.03,dark,s*.04,.038,.102,head,1,.18,.35);E(.03,skin,s*.107,-.005,0,head,.45,1,.7)});
+  const arm=[-1,1].map(s=>{const a=J(spine,s*.215,.46,0);bone(a,.068,.05,.17,shMat);bone(a,.048,.04,.29,skin);const e=J(a,0,-.29,0);bone(e,.042,.028,.26,skin);E(.04,skin,0,-.3,0,e,.6,1.1,1);return{s,a,e}});
+  const leg=[-1,1].map(s=>{const h=J(hips,s*.092,-.02,0);bone(h,.092,.062,.45,pants);const k=J(h,0,-.45,0);bone(k,.062,.047,.38,pants);const f=J(k,0,-.43,0);E(.055,skin,0,-.02,.045,f,.95,.6,1.9);return{s,h,k,f}});
+  const label=makeLabel(myNick);label.sprite.position.set(0,2.16,0);root.add(label.sprite);
+  const micIcon=makeMicSprite();micIcon.position.set(0,2.56,0);root.add(micIcon);
+  const bubble=makeBubble();bubble.sprite.position.set(0,3.12,0);root.add(bubble.sprite);
+  return {root,hips,spine,tor,neck,arm,leg,label,micIcon,bubble};
+}
+const fur=mat(0x6e4420,0xc4904e,3,5,70),cream=std(0xe0c9a0,.95);
+function makeDog(){
+  const dog=new T.Group;
+  E(.2,fur,0,.45,0,dog,.85,.9,1.8);E(.17,fur,0,.5,.22,dog);const dh=J(dog,0,.68,.4);E(.14,fur,0,0,0,dh);E(.08,fur,0,-.04,.13,dh,.9,.8,1.4);E(.028,dark,0,-.02,.24,dh);[-1,1].forEach(s=>{E(.018,dark,s*.055,.035,.12,dh);E(.06,dark,s*.12,.02,-.02,dh,.45,1.5,.8)});
+  const tail=J(dog,0,.55,-.34);bone(tail,.045,.02,.3,fur);tail.rotation.x=2.2;
+  const dl=[[-1,1],[1,1],[-1,-1],[1,-1]].map(([a,b])=>{const g=J(dog,a*.11,.4,b*.22);bone(g,.055,.035,.36,fur);return g});
+  E(.15,cream,0,.44,.27,dog,.85,1,.8);E(.06,cream,0,-.065,.15,dh,.9,.6,1.3);E(.03,std(0xc05a62,.4),0,-.1,.19,dh,.8,.25,1.4);E(.13,fur,0,.48,-.22,dog);
+  [-1,1].forEach(a=>M(new T.ConeGeometry(.055,.15,8),fur,a*.085,.15,-.02,dh).rotation.z=-a*.3);dl.forEach(g=>E(.052,cream,0,-.37,.025,g,1,.65,1.4));
+  return {dog,dh,tail,dl};
+}
+const localChar=makeCharacter(false);sc.add(localChar.root);const man=localChar.root;
+const localDog=makeDog();sc.add(localDog.dog);const dog=localDog.dog;
+
+const uW={value:0},uL={value:0};let wetH=0;
+pants.onBeforeCompile=shirt.onBeforeCompile=s=>{s.uniforms.uW=uW;s.uniforms.uL=uL;s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=(modelMatrix*vec4(transformed,1.)).xyz;');s.fragmentShader='uniform float uW,uL;varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat wm=uW*(1.-smoothstep(-.03,.03,wp.y-uL-sin(wp.x*37.)*.025-sin(wp.z*53.)*.02));diffuseColor.rgb*=1.-.7*wm;').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.15,wm);')};
+let quake=0,rt=0;const ND=800,dg=new T.BufferGeometry,dp=new Float32Array(ND*3).fill(-99),drops=[...Array(ND)].map(()=>({l:0,x:0,y:-99,z:0,a:0,b:0,c:0}));dg.setAttribute('position',new T.BufferAttribute(dp,3));
+const dm=new T.Points(dg,new T.PointsMaterial({color:0xcfeaff,size:.07,transparent:true,opacity:.85,depthWrite:false}));dm.frustumCulled=false;sc.add(dm);let di=0;
+function splash(x,z,n,f){for(let i=0;i<n;i++){const d=drops[di++%ND],a=R()*7,v=(.3+R())*f;Object.assign(d,{l:2,x:x+C(a)*.12,y:-.32,z:z+S(a)*.12,a:C(a)*v,b:1+R()*2*f,c:S(a)*v})}}
+
+let jx=0,jy=0,jid,cid,px,py,yaw=0,pit=.28,crouch=0,vy=0,air=0,hp=100,dead=0,ph=0,cw=0,sp=0,hurt=0,t=0;const keys={};
+const joy=$('joy'),knob=$('knob');function mv(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jy=-y;knob.style.transform=`translate(${x*35}px,${y*35}px)`}
+joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);mv(e)};joy.onpointermove=e=>{if(e.pointerId===jid)mv(e)};joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;knob.style.transform=''};
+const cv=ren.domElement;cv.onpointerdown=e=>{cid=e.pointerId;px=e.clientX;py=e.clientY;cv.setPointerCapture(cid)};cv.onpointermove=e=>{if(e.pointerId!==cid)return;yaw-=(e.clientX-px)*.006;pit=cl(pit+(e.clientY-py)*.004,-.05,1.1);px=e.clientX;py=e.clientY};cv.onpointerup=cv.onpointercancel=()=>cid=null;
+const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}},duck=()=>{crouch^=1;$('ag').className='ctrl'+(crouch?' on':'')};$('pu').onpointerdown=jump;$('ag').onpointerdown=duck;
+onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
+const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
+
+/* WebRTC corrigido: polite glare-handling, recvonly transceiver, limpeza de cands e áudio confiável */
+const rtcCfg = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' }
+  ]
+};
+let micOn = false, localStream = null, currentServer = null;
+const pcs = new Map();
+let voiceSignalRef = null;
+
+function setMicUI(){
+  $('micBtn').classList.toggle('on', micOn);
+  localChar.micIcon.visible = micOn;
+}
+
+function updateVoiceStatus(){
+  const parts = [`MIC: ${micOn ? 'ON' : 'OFF'} | PEERS: ${pcs.size}`];
+  for(const [rid, e] of pcs.entries()){
+    const pc = e.pc;
+    parts.push(`${rid.slice(0,8)}: sig=${pc.signalingState} ice=${pc.iceConnectionState} conn=${pc.connectionState} tr=${e.tracks} vol=${(e.lastVol||0).toFixed(2)}`);
+  }
+  $('voiceStatus').textContent = parts.join('\n');
+}
+
+async function attachLocalTracksToPC(pc){
+  if(!localStream) return;
+  const senders = pc.getSenders();
+  for(const tr of localStream.getAudioTracks()){
+    const existing = senders.find(s => s.track && s.track.kind === 'audio');
+    if(existing){
+      await existing.replaceTrack(tr).catch(()=>{});
+    } else {
+      pc.addTrack(tr, localStream);
+      dbg('RTC', `addTrack ${tr.kind} enabled=${tr.enabled}`);
     }
+  }
+}
 
-    function playRingBurst(burstIndex = 0) {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        if (!ringCtx) ringCtx = new AudioCtx();
-        if (ringCtx.state === "suspended") ringCtx.resume();
-
-        const now = ringCtx.currentTime;
-        const baseNotes = burstIndex === 0
-          ? [523.25, 659.25, 783.99, 987.77]
-          : [587.33, 783.99, 880.00, 1046.50];
-
-        baseNotes.forEach((freq, i) => {
-          const offset = i * 0.075;
-          playToneLayer(freq, now + offset, 0.42, 0.055, "sine");
-          playToneLayer(freq * 0.5, now + offset, 0.45, 0.02, "triangle");
-        });
-
-        if (navigator.vibrate) {
-          navigator.vibrate(burstIndex === 0 ? [180, 90, 180] : [220]);
-        }
-      } catch (_) {}
-    }
-
-    function startRingtone() {
-      stopRingtone();
-      ringStopped = false;
-
-      const cycle = () => {
-        if (ringStopped) return;
-        playRingBurst(0);
-
-        ringTimeout = setTimeout(() => {
-          if (ringStopped) return;
-          playRingBurst(1);
-
-          ringTimeout = setTimeout(() => {
-            if (ringStopped) return;
-            cycle();
-          }, 2600);
-        }, 950);
-      };
-
-      cycle();
-    }
-
-    function stopRingtone() {
-      ringStopped = true;
-      if (ringTimeout) {
-        clearTimeout(ringTimeout);
-        ringTimeout = null;
-      }
-      if (navigator.vibrate) {
-        try { navigator.vibrate(0); } catch (_) {}
-      }
-    }
-
-    const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
-    const normalizePhone = (raw) => (raw || "").replace(/\D/g, "");
-
-    function showScreen(name) {
-      Object.values(screens).forEach(el => el.classList.add("hidden"));
-      screens[name].classList.remove("hidden");
-      isMinimized = (name !== "active" && Boolean(currentRoomId));
-      floatingCallTile.classList.toggle("hidden", !isMinimized);
-    }
-
-    minimizeBtn.addEventListener("click", () => {
-      if (!currentRoomId) return;
-      showScreen("dialer");
+async function ensureLocalAudio(){
+  if(!localStream){
+    dbg('MIC', 'pedindo getUserMedia...');
+    localStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true },
+      video:false
     });
+    dbg('MIC', `stream ok tracks=${localStream.getAudioTracks().length}`);
+  }
+  localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
+  for(const e of pcs.values()) await attachLocalTracksToPC(e.pc);
+}
 
-    floatingCallTile.addEventListener("click", () => {
-      if (!currentRoomId) return;
-      showScreen("active");
-      renderTiles();
+async function closePC(remoteId){
+  const entry = pcs.get(remoteId);
+  if(!entry) return;
+  (entry.candRefs || []).forEach(ref => { try{ ref.off(); }catch(_){} });
+  if(entry.audio){
+    entry.audio.pause();
+    entry.audio.srcObject = null;
+    if(entry.audio.parentNode) entry.audio.parentNode.removeChild(entry.audio);
+  }
+  try{ entry.pc.close(); }catch(_){}
+  pcs.delete(remoteId);
+  updateVoiceStatus();
+}
+
+async function sendOfferTo(remoteId, entry, iceRestart=false){
+  if(!currentServer) return;
+  const pc = entry.pc;
+  try{
+    entry.makingOffer = true;
+    await attachLocalTracksToPC(pc);
+    const offer = await pc.createOffer({ offerToReceiveAudio:true, iceRestart });
+    if(pc.signalingState !== 'stable' && !iceRestart) return;
+    await pc.setLocalDescription(offer);
+    await db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}`).update({
+      offer: { type: offer.type, sdp: offer.sdp },
+      ts: Date.now()
     });
+    dbg('OFFER_TX', `-> ${remoteId.slice(0,8)}${iceRestart?' (restart)':''}`);
+  }catch(err){
+    dbg('OFFER_ERR', `${remoteId.slice(0,8)} ${err.message}`);
+  }finally{
+    entry.makingOffer = false;
+  }
+}
 
-    async function hashPassword(pass, salt) {
-      const data = new TextEncoder().encode(`${salt}:${pass}`);
-      const buf = await crypto.subtle.digest("SHA-256", data);
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+async function createPC(remoteId, isCaller, forceNew){
+  if(!currentServer) return null;
+  if(forceNew) await closePC(remoteId);
+  if(pcs.has(remoteId)){
+    const existing = pcs.get(remoteId);
+    if(isCaller && existing.pc.signalingState === 'stable' && !existing.makingOffer){
+      await sendOfferTo(remoteId, existing, false);
     }
+    return existing;
+  }
 
-    function saveSession(phone, passHash) { localStorage.setItem(SESSION_KEY, JSON.stringify({ phone, passHash })); }
-    function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
+  dbg('RTC', `createPC remote=${remoteId.slice(0,8)} caller=${isCaller}`);
+  const pc = new RTCPeerConnection(rtcCfg);
+  const audio = document.createElement('audio');
+  audio.autoplay = true; audio.playsInline = true; audio.muted = false; audio.volume = 0;
+  document.body.appendChild(audio);
 
-    async function registerPushToken(phone) {
-      if (!("Notification" in window) || !("serviceWorker" in navigator)) return null;
-      if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes("COLE_SUA_VAPID_KEY")) return null;
+  const polite = myId > remoteId;
+  const entry = {
+    pc, audio, iceQueue:[], candRefs:[],
+    lastOfferSdp:'', lastAnswerSdp:'', tracks:0, lastVol:0,
+    makingOffer:false, ignoreOffer:false, isSettingRemote:false, polite
+  };
+  pcs.set(remoteId, entry);
 
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") return null;
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+  await attachLocalTracksToPC(pc);
 
-      try {
-        const swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
-        const messaging = getMessaging(app);
-        const token = await getToken(messaging, {
-          vapidKey: VAPID_PUBLIC_KEY,
-          serviceWorkerRegistration: swReg
-        });
+  pc.onicegatheringstatechange = ()=>{ dbg('ICE_GATHER', `${remoteId.slice(0,8)} -> ${pc.iceGatheringState}`); updateVoiceStatus(); };
+  pc.oniceconnectionstatechange = ()=>{
+    dbg('ICE', `${remoteId.slice(0,8)} -> ${pc.iceConnectionState}`);
+    if(pc.iceConnectionState === 'failed' && polite) sendOfferTo(remoteId, entry, true);
+    updateVoiceStatus();
+  };
+  pc.onconnectionstatechange = ()=>{ dbg('CONN', `${remoteId.slice(0,8)} -> ${pc.connectionState}`); updateVoiceStatus(); };
+  pc.onsignalingstatechange = ()=>{ dbg('SIG', `${remoteId.slice(0,8)} -> ${pc.signalingState}`); updateVoiceStatus(); };
 
-        if (token && phone) {
-          await update(ref(db, `users/${phone}`), {
-            fcmToken: token,
-            fcmUpdatedAt: Date.now()
-          });
-        }
-        return token;
-      } catch (_) {
-        return null;
+  pc.ontrack = (ev)=>{
+    entry.tracks++;
+    const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+    audio.srcObject = stream;
+    audio.muted = false;
+    audio.play().then(()=>dbg('AUDIO', `play OK ${remoteId.slice(0,8)}`))
+      .catch(err=>dbg('AUDIO_ERR', `${remoteId.slice(0,8)} ${err.message}`));
+    updateVoiceStatus();
+  };
+
+  const myCandRef = db.ref(`salas/${currentServer}/voice/${myId}/peers/${remoteId}/cands`);
+  pc.onicecandidate = (ev)=>{
+    if(ev.candidate){
+      const c = ev.candidate.toJSON();
+      dbg('CAND_TX', `${remoteId.slice(0,8)} ${c.type || 'cand'}`);
+      myCandRef.push(c).catch(()=>{});
+    }
+  };
+
+  const remoteCandRef = db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}/cands`);
+  entry.candRefs.push(remoteCandRef);
+  remoteCandRef.on('child_added', async snap=>{
+    const c = snap.val(); if(!c) return;
+    try{
+      if(pc.remoteDescription && pc.remoteDescription.type){
+        await pc.addIceCandidate(new RTCIceCandidate(c));
+      } else {
+        entry.iceQueue.push(c);
       }
+    }catch(e){
+      if(!entry.ignoreOffer) dbg('CAND_ERR', e.message);
     }
+  });
 
-    async function enterAccount(phone, passHash) {
-      currentUser = phone;
-      myNumberBadge.textContent = phone;
-      showScreen("dialer");
-      await set(ref(db, `users/${phone}/online`), true);
-      await registerPushToken(phone);
-      listenForInvites(phone);
-    }
+  if(isCaller){
+    await sendOfferTo(remoteId, entry, false);
+  }
+  updateVoiceStatus();
+  return entry;
+}
 
-    authSubmit.addEventListener("click", async () => {
-      const phone = normalizePhone(authPhone.value);
-      const pass = authPass.value;
-      if (phone.length < 6 || pass.length < 3) {
-        authStatus.textContent = "Informe um número válido e uma senha.";
+function attachVoiceSignaling(sid){
+  if(voiceSignalRef) voiceSignalRef.off();
+  voiceSignalRef = db.ref(`salas/${sid}/voice/${myId}/peers`);
+
+  const handlePeerData = async (snap)=>{
+    const remoteId = snap.key;
+    const val = snap.val();
+    if(!remoteId || remoteId===myId || !val) return;
+
+    const entry = await createPC(remoteId, false, false);
+    if(!entry) return;
+    const pc = entry.pc;
+
+    if(val.offer && val.offer.sdp && val.offer.sdp !== entry.lastOfferSdp){
+      const offerCollision = entry.makingOffer || pc.signalingState !== 'stable';
+      entry.ignoreOffer = !entry.polite && offerCollision;
+      if(entry.ignoreOffer){
+        dbg('GLARE_IGN', `<- ${remoteId.slice(0,8)}`);
         return;
       }
-      authStatus.textContent = "Salvando...";
-      try {
-        const passHash = await hashPassword(pass, phone);
-        const userRef = ref(db, `users/${phone}`);
-        const snap = await get(userRef);
-        if (snap.exists() && snap.val().passHash && snap.val().passHash !== passHash) {
-          authStatus.textContent = "Senha incorreta para este número.";
-          return;
+
+      entry.lastOfferSdp = val.offer.sdp;
+      dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
+      try{
+        entry.isSettingRemote = true;
+        if(offerCollision){
+          await pc.setLocalDescription({ type: 'rollback' });
         }
-        if (!snap.exists()) await set(userRef, { phone, passHash, createdAt: Date.now(), online: true });
-        saveSession(phone, passHash);
-        await enterAccount(phone, passHash);
-      } catch (err) {
-        authStatus.textContent = `Erro: ${err.message}`;
-      }
-    });
-
-    notifBtn.addEventListener("click", async () => {
-      if (!("Notification" in window)) return;
-      const perm = await Notification.requestPermission();
-      notifBtn.textContent = perm === "granted" ? "Notificações ativas" : "Permissão negada";
-      if (perm === "granted" && currentUser) {
-        await registerPushToken(currentUser);
-      }
-    });
-
-    function showBrowserNotification(firstInviter, totalCount, callType) {
-      if (!("Notification" in window) || Notification.permission !== "granted") return;
-      const extra = totalCount > 1 ? ` e mais ${totalCount - 1} pessoa(s)` : "";
-      const tipo = callType === "video" ? "vídeo" : "voz";
-      const n = new Notification("Convite de chamada", {
-        body: `${firstInviter}${extra} te convidando para chamada de ${tipo}.`,
-        tag: "incoming-call",
-        renotify: true
-      });
-      n.onclick = () => { window.focus(); n.close(); };
-    }
-
-    function listenForInvites(myPhone) {
-      const inboxRef = ref(db, `inbox/${myPhone}`);
-      onChildAdded(inboxRef, async (snap) => {
-        const inv = snap.val();
-        if (!inv?.roomId) return;
-        try { await remove(snap.ref); } catch (_) {}
-        if (Date.now() - (inv.createdAt || 0) > 120000) return;
-        if (currentRoomId === inv.roomId) return;
-
-        const roomSnap = await get(ref(db, `rooms/${inv.roomId}`));
-        const room = roomSnap.val() || {};
-        const activeList = Object.keys(room.participants || {});
-        const firstInviter = room.firstInviter || inv.from;
-        const total = Math.max(activeList.length, 1);
-
-        incomingInvite = {
-          roomId: inv.roomId,
-          firstInviter,
-          total,
-          callType: inv.callType === "video" ? "video" : "audio"
-        };
-
-        incomingTypeLabel.textContent = incomingInvite.callType === "video"
-          ? "Convite de chamada de vídeo"
-          : "Convite de chamada de voz";
-        incomingNumber.textContent = firstInviter;
-        incomingExtra.textContent = total > 1
-          ? `e mais ${total - 1} pessoa(s) estão te convidando para essa chamada.`
-          : "está te convidando para essa chamada.";
-
-        resetKnob();
-        showBrowserNotification(firstInviter, total, incomingInvite.callType);
-        showScreen("incoming");
-        startRingtone();
-      });
-    }
-
-    async function setupLocalMedia(callType) {
-      if (localStream) return localStream;
-      const constraints = callType === "video"
-        ? { audio: true, video: { facingMode: "user" } }
-        : { audio: true, video: false };
-      localStream = await navigator.mediaDevices.getUserMedia(constraints);
-      return localStream;
-    }
-
-    function renderTiles() {
-      const activePhones = roomOrder.filter((p) => Boolean(participantsData[p]));
-      pipCountText.textContent = `${activePhones.length} pessoa(s)`;
-      tilesGrid.innerHTML = "";
-
-      activePhones.forEach((phone, idx) => {
-        const info = participantsData[phone] || {};
-        const isSelf = phone === currentUser;
-        const tile = document.createElement("div");
-        tile.className = `tile ${isSelf ? "self" : ""}`;
-
-        const slot = document.createElement("div");
-        slot.className = "tile-slot";
-        slot.textContent = `#${idx + 1}`;
-        tile.appendChild(slot);
-
-        if (info.muted) {
-          const m = document.createElement("div");
-          m.className = "tile-muted";
-          m.textContent = "Mudo";
-          tile.appendChild(m);
-        }
-
-        if (currentCallType === "video") {
-          const vid = document.createElement("video");
-          vid.autoplay = true;
-          vid.playsInline = true;
-          vid.muted = isSelf;
-          if (isSelf && localStream) {
-            vid.srcObject = localStream;
-          } else if (peers[phone]?.stream) {
-            vid.srcObject = peers[phone].stream;
-          }
-          tile.appendChild(vid);
-        }
-
-        const tag = document.createElement("div");
-        tag.className = "tile-tag";
-        tag.textContent = isSelf ? `${phone} (você)` : phone;
-        tile.appendChild(tag);
-
-        tilesGrid.appendChild(tile);
-      });
-    }
-
-    function ensureAudioElement(peerPhone, stream) {
-      let audioEl = document.getElementById(`audio_${peerPhone}`);
-      if (!audioEl) {
-        audioEl = document.createElement("audio");
-        audioEl.id = `audio_${peerPhone}`;
-        audioEl.autoplay = true;
-        audioEl.playsInline = true;
-        audioContainer.appendChild(audioEl);
-      }
-      audioEl.srcObject = stream;
-    }
-
-    function removeAudioElement(peerPhone) {
-      const el = document.getElementById(`audio_${peerPhone}`);
-      if (el) el.remove();
-    }
-
-    function closePeer(peerPhone) {
-      const p = peers[peerPhone];
-      if (!p) return;
-      if (p.unsubCand) p.unsubCand();
-      if (p.pc) p.pc.close();
-      delete peers[peerPhone];
-      removeAudioElement(peerPhone);
-    }
-
-    async function createOrConnectPeer(roomId, peerPhone, shouldCreateOffer) {
-      if (peerPhone === currentUser || peers[peerPhone]) return;
-      const pc = new RTCPeerConnection(rtcConfig);
-      const entry = { pc, pending: [], unsubCand: null, stream: null };
-      peers[peerPhone] = entry;
-
-      if (localStream) {
-        localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
-      }
-
-      pc.ontrack = (event) => {
-        const stream = event.streams[0];
-        entry.stream = stream;
-        ensureAudioElement(peerPhone, stream);
-        renderTiles();
-      };
-
-      const myCandRef = ref(db, `rooms/${roomId}/signals/${currentUser}/${peerPhone}/candidates`);
-      pc.onicecandidate = (event) => {
-        if (event.candidate) push(myCandRef, event.candidate.toJSON());
-      };
-
-      const theirCandRef = ref(db, `rooms/${roomId}/signals/${peerPhone}/${currentUser}/candidates`);
-      entry.unsubCand = onChildAdded(theirCandRef, async (snap) => {
-        const c = snap.val();
-        if (!c) return;
-        if (pc.remoteDescription) {
-          try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
-        } else {
-          entry.pending.push(c);
-        }
-      });
-
-      if (shouldCreateOffer) {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await set(ref(db, `rooms/${roomId}/signals/${currentUser}/${peerPhone}/offer`), {
-          type: offer.type,
-          sdp: offer.sdp
+        await pc.setRemoteDescription(new RTCSessionDescription(val.offer));
+        for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+        entry.iceQueue = [];
+        await attachLocalTracksToPC(pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await db.ref(`salas/${sid}/voice/${remoteId}/peers/${myId}`).update({
+          answer: { type: answer.type, sdp: answer.sdp },
+          ts: Date.now()
         });
+        dbg('ANS_TX', `-> ${remoteId.slice(0,8)}`);
+      }catch(err){
+        dbg('OFFER_RX_ERR', `${remoteId.slice(0,8)} ${err.message}`);
+      }finally{
+        entry.isSettingRemote = false;
       }
     }
 
-    function listenRoomSignals(roomId) {
-      if (unsubSignals) unsubSignals();
-      const inboxSigRef = ref(db, `rooms/${roomId}/signals`);
-      unsubSignals = onValue(inboxSigRef, async (snap) => {
-        const all = snap.val() || {};
-        for (const [fromPhone, targets] of Object.entries(all)) {
-          if (fromPhone === currentUser) continue;
-          const sig = targets?.[currentUser];
-          if (!sig) continue;
-
-          if (sig.offer) {
-            if (!peers[fromPhone]) await createOrConnectPeer(roomId, fromPhone, false);
-            const entry = peers[fromPhone];
-            if (!entry.pc.currentRemoteDescription) {
-              await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.offer));
-              while (entry.pending.length) {
-                const c = entry.pending.shift();
-                try { await entry.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
-              }
-              const answer = await entry.pc.createAnswer();
-              await entry.pc.setLocalDescription(answer);
-              await set(ref(db, `rooms/${roomId}/signals/${currentUser}/${fromPhone}/answer`), {
-                type: answer.type,
-                sdp: answer.sdp
-              });
-            }
-          }
-
-          if (sig.answer && peers[fromPhone] && !peers[fromPhone].pc.currentRemoteDescription) {
-            const entry = peers[fromPhone];
-            await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.answer));
-            while (entry.pending.length) {
-              const c = entry.pending.shift();
-              try { await entry.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
-            }
-          }
-        }
-      });
-    }
-
-    function attachRoomListeners(roomId) {
-      if (unsubRoom) unsubRoom();
-      const roomRef = ref(db, `rooms/${roomId}`);
-      unsubRoom = onValue(roomRef, async (snap) => {
-        const room = snap.val();
-        if (!room) return;
-
-        const baseOrder = Array.isArray(room.order) ? room.order : [];
-        const parts = room.participants || {};
-        participantsData = parts;
-
-        const merged = [...baseOrder];
-        Object.keys(parts).forEach((p) => { if (!merged.includes(p)) merged.push(p); });
-        roomOrder = merged;
-
-        Object.keys(peers).forEach((peerPhone) => {
-          if (!parts[peerPhone]) closePeer(peerPhone);
-        });
-
-        for (const peerPhone of Object.keys(parts)) {
-          if (peerPhone !== currentUser && !peers[peerPhone]) {
-            const shouldOffer = currentUser < peerPhone;
-            await createOrConnectPeer(roomId, peerPhone, shouldOffer);
-          }
-        }
-
-        renderTiles();
-      });
-
-      listenRoomSignals(roomId);
-    }
-
-    async function startGroupCall(callType) {
-      const to = normalizePhone(targetPhone.value);
-      if (!to || to === currentUser) {
-        dialerStatus.textContent = "Digite outro número válido.";
-        return;
-      }
-      dialerStatus.textContent = "Preparando mídia...";
-      try {
-        currentCallType = callType;
-        await setupLocalMedia(callType);
-
-        const roomRef = push(ref(db, "rooms"));
-        const roomId = roomRef.key;
-        currentRoomId = roomId;
-        roomLabel.textContent = roomId.slice(-6);
-
-        const order = [currentUser, to];
-        await set(roomRef, {
-          owner: currentUser,
-          firstInviter: currentUser,
-          callType,
-          order,
-          participants: {
-            [currentUser]: { joinedAt: Date.now(), muted: false }
-          }
-        });
-
-        await push(ref(db, `inbox/${to}`), {
-          roomId,
-          from: currentUser,
-          callType,
-          createdAt: Date.now()
-        });
-
-        outgoingNumber.textContent = to;
-        showScreen("outgoing");
-        attachRoomListeners(roomId);
-
-        if (unsubOutgoing) unsubOutgoing();
-        unsubOutgoing = onValue(ref(db, `rooms/${roomId}/participants/${to}`), (snap) => {
-          if (snap.exists() && currentRoomId === roomId) {
-            if (unsubOutgoing) { unsubOutgoing(); unsubOutgoing = null; }
-            showScreen("active");
-            renderTiles();
-          }
-        });
-      } catch (err) {
-        dialerStatus.textContent = `Erro: ${err.message}`;
-        await leaveRoomOnly();
+    if(val.answer && val.answer.sdp && val.answer.sdp !== entry.lastAnswerSdp){
+      if(pc.signalingState === 'have-local-offer'){
+        entry.lastAnswerSdp = val.answer.sdp;
+        dbg('ANS_RX', `<- ${remoteId.slice(0,8)}`);
+        await pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(e=>dbg('ANS_ERR', e.message));
+        for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+        entry.iceQueue = [];
       }
     }
+  };
 
-    callAudioBtn.addEventListener("click", () => startGroupCall("audio"));
-    callVideoBtn.addEventListener("click", () => startGroupCall("video"));
+  voiceSignalRef.on('child_added', handlePeerData);
+  voiceSignalRef.on('child_changed', handlePeerData);
+}
 
-    async function acceptIncomingInvite() {
-      stopRingtone();
-      if (!incomingInvite) return;
-      const { roomId, callType } = incomingInvite;
-      try {
-        currentCallType = callType;
-        currentRoomId = roomId;
-        roomLabel.textContent = roomId.slice(-6);
-        setMuteUI(false);
-        await setupLocalMedia(callType);
+async function connectVoiceToRemotes(remoteIds, forceOffer){
+  if(!currentServer) return;
+  for(const rid of remoteIds){
+    if(rid === myId) continue;
+    if(forceOffer){
+      const entry = await createPC(rid, false, false);
+      if(entry) await sendOfferTo(rid, entry, false);
+    } else if(!pcs.has(rid) && myId < rid){
+      await createPC(rid, true, false);
+    }
+  }
+}
 
-        await set(ref(db, `rooms/${roomId}/participants/${currentUser}`), {
-          joinedAt: Date.now(),
-          muted: false
-        });
+function teardownVoice(){
+  for(const rid of [...pcs.keys()]) closePC(rid);
+  if(voiceSignalRef){ voiceSignalRef.off(); voiceSignalRef = null; }
+  if(currentServer) db.ref(`salas/${currentServer}/voice/${myId}`).remove().catch(()=>{});
+}
 
-        attachRoomListeners(roomId);
-        showScreen("active");
-      } catch (err) {
-        dialerStatus.textContent = `Erro ao atender: ${err.message}`;
-        await leaveRoomOnly();
+$('micBtn').onclick = async ()=>{
+  try{
+    await ensureLocalAudio();
+    micOn = !micOn;
+    localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
+    setMicUI();
+    dbg('MIC', `toggle -> ${micOn ? 'ON' : 'OFF'}`);
+    if(micOn) await connectVoiceToRemotes([...remotes.keys()], true);
+    updateVoiceStatus();
+  }catch(err){
+    dbg('MIC_ERR', err.message || String(err));
+    alert('Permita o microfone (requer HTTPS ou localhost).');
+  }
+};
+
+$('btnForceVoice').onclick = async ()=>{
+  try{
+    await ensureLocalAudio();
+    micOn = true;
+    localStream.getAudioTracks().forEach(tr => tr.enabled = true);
+    setMicUI();
+    dbg('VOICE', 'forçando reconexão...');
+    await connectVoiceToRemotes([...remotes.keys()], true);
+  }catch(err){
+    dbg('VOICE_ERR', err.message);
+  }
+};
+
+/* Chat cinza recolhível */
+let chatOpen = false, hasMsg = false, joinedAt = 0;
+function updateChatBtn(){ $('chatToggle').textContent = chatOpen ? 'Fechar chat' : 'Chat'; }
+$('chatToggle').onclick = ()=>{
+  chatOpen = !chatOpen;
+  $('chat').style.display = chatOpen ? 'flex' : 'none';
+  if(chatOpen) $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  updateChatBtn();
+};
+
+const customServers = JSON.parse(localStorage.getItem('vila_custom_srvs') || '[]');
+const expandedServers = new Set();
+let lobbyPlayersData = {};
+let serverPlayersRef = null, serverChatRef = null, myPlayerRef = null;
+let myBubble = '', myBubbleUntil = 0;
+
+function renderLobby(){
+  const ids = [...new Set([...DEFAULT_SERVERS, ...customServers])];
+  const list = $('srvList');
+  list.innerHTML = '';
+  for(const sid of ids){
+    const raw = lobbyPlayersData[sid] || {};
+    const active = Object.values(raw).filter(p => p && (Date.now() - (p.ts||0) < 25000));
+    const nicks = active.map(p => p.nick || '??????????');
+    const isExp = expandedServers.has(sid);
+    const shown = isExp ? nicks : nicks.slice(0,5);
+    const full = active.length >= MAX_PLAYERS && !raw[myId];
+
+    const card = document.createElement('div');
+    card.className = 'srv';
+    card.innerHTML = `
+      <div class="srv-h"><strong>${sid.toUpperCase()}</strong><span>${active.length}/${MAX_PLAYERS}</span></div>
+      <div class="nicks">${shown.length ? shown.map(n=>`<span class="chip">${n}</span>`).join('') : '<span class="chip" style="opacity:.6">Vazio</span>'}</div>
+      <div class="srv-a">
+        <button class="btn" data-join="${sid}" ${full?'disabled':''}>${full?'Cheio':'Entrar'}</button>
+        ${nicks.length>5 ? `<button class="btn sec" data-exp="${sid}">${isExp?'Ver menos':'Ver mais'}</button>` : ''}
+      </div>`;
+    list.appendChild(card);
+  }
+}
+
+db.ref('salas').on('value', snap=>{
+  const val = snap.val() || {};
+  lobbyPlayersData = {};
+  for(const [sid, sData] of Object.entries(val)){
+    lobbyPlayersData[sid] = (sData && sData.players) || {};
+  }
+  renderLobby();
+});
+
+$('srvList').onclick = (e)=>{
+  const joinId = e.target.dataset.join;
+  const expId = e.target.dataset.exp;
+  if(expId){
+    if(expandedServers.has(expId)) expandedServers.delete(expId);
+    else expandedServers.add(expId);
+    renderLobby();
+    return;
+  }
+  if(joinId) enterServer(joinId);
+};
+
+$('btnNewSrv').onclick = ()=>{
+  const idx = customServers.length + DEFAULT_SERVERS.length + 1;
+  const sid = 'srv-' + idx;
+  customServers.push(sid);
+  localStorage.setItem('vila_custom_srvs', JSON.stringify(customServers));
+  renderLobby();
+};
+
+const remotes = new Map();
+function clearRemotes(){
+  for(const e of remotes.values()) sc.remove(e.char.root, e.dogObj.dog);
+  remotes.clear();
+}
+function ensureRemote(id, nick){
+  if(remotes.has(id)) return remotes.get(id);
+  const char=makeCharacter(true);
+  const dogObj=makeDog();
+  sc.add(char.root, dogObj.dog);
+  const entry={char,dogObj,nick,targetPos:V(0,0,0),targetRy:0,targetSp:0,targetAir:0,targetCrouch:0,targetDead:0,dogPos:V(0,0,0),dogRy:0,dogSwim:0,phase:0,lastNick:'',lastBubble:'',micOn:false};
+  remotes.set(id,entry);
+  return entry;
+}
+
+async function enterServer(sid){
+  if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
+  if(serverPlayersRef) serverPlayersRef.off();
+  if(serverChatRef) serverChatRef.off();
+  teardownVoice();
+  clearRemotes();
+
+  micOn = false; setMicUI();
+  hasMsg = false; chatOpen = false; logOpen = false;
+  $('chat').style.display = $('debugPanel').style.display = 'none';
+  $('logToggle').textContent = 'Log';
+  $('chatLog').className = 'empty';
+  $('chatLog').textContent = 'Nenhuma mensagem recente';
+  updateChatBtn();
+
+  joinedAt = Date.now();
+  currentServer = sid;
+  dbg('ROOM', `entrou em ${sid}`);
+  await db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
+  const oldVoiceSnap = await db.ref(`salas/${sid}/voice`).once('value').catch(()=>null);
+  if(oldVoiceSnap && oldVoiceSnap.exists()){
+    const vData = oldVoiceSnap.val() || {};
+    await Promise.all(Object.keys(vData).map(otherId =>
+      otherId !== myId ? db.ref(`salas/${sid}/voice/${otherId}/peers/${myId}`).remove().catch(()=>{}) : Promise.resolve()
+    ));
+  }
+
+  serverPlayersRef = db.ref(`salas/${sid}/players`);
+  serverChatRef = db.ref(`salas/${sid}/chat`).orderByChild('ts').startAt(joinedAt);
+  myPlayerRef = serverPlayersRef.child(myId);
+  myPlayerRef.onDisconnect().remove();
+  db.ref(`salas/${sid}/voice/${myId}`).onDisconnect().remove();
+  attachVoiceSignaling(sid);
+
+  serverPlayersRef.on('value', async snap=>{
+    const data = snap.val() || {};
+    const seen = new Set();
+    let count = 0;
+    for(const [id, d] of Object.entries(data)){
+      if(!d || id===myId) continue;
+      if(Date.now() - (d.ts||0) > 25000) continue;
+      seen.add(id); count++;
+      const e = ensureRemote(id, d.nick || '??????????');
+      e.nick = d.nick || e.nick;
+      e.targetPos.set(d.x||0, d.y||0, d.z||0);
+      e.targetRy = d.ry||0; e.targetSp = d.sp||0;
+      e.targetAir = d.air?1:0; e.targetCrouch = d.crouch?1:0; e.targetDead = d.dead?1:0;
+      e.micOn = !!d.micOn;
+      e.char.micIcon.visible = e.micOn;
+      if(d.dog){ e.dogPos.set(d.dog.x||0, d.dog.y||0, d.dog.z||0); e.dogRy = d.dog.ry||0; e.dogSwim = d.dog.swim?1:0; }
+      if(e.nick !== e.lastNick){ e.lastNick = e.nick; e.char.label.set(e.nick); }
+      const showB = d.bubble && d.bubbleUntil > Date.now();
+      const bText = showB ? d.bubble : '';
+      if(bText !== e.lastBubble){ e.lastBubble = bText; if(bText) e.char.bubble.set(bText); }
+      e.char.bubble.sprite.visible = !!bText;
+    }
+    for(const [id, e] of remotes.entries()){
+      if(!seen.has(id)){
+        sc.remove(e.char.root, e.dogObj.dog); remotes.delete(id);
+        closePC(id);
       }
     }
+    $('hud').textContent = `${sid.toUpperCase()} • Nick: ${myNick} • Online: ${count + 1}/${MAX_PLAYERS}`;
+    await connectVoiceToRemotes([...seen], false);
+    updateVoiceStatus();
+  });
 
-    addPersonBtn.addEventListener("click", () => {
-      addPersonPanel.classList.toggle("hidden");
-      inviteStatus.textContent = "";
-    });
-    closeInviteBtn.addEventListener("click", () => addPersonPanel.classList.add("hidden"));
+  serverChatRef.on('child_added', snap=>{
+    const m = snap.val();
+    if(!m || !m.text) return;
+    if(!hasMsg){ hasMsg = true; $('chatLog').className = ''; $('chatLog').innerHTML = ''; }
+    const log = $('chatLog');
+    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 45;
+    const row = document.createElement('div');
+    row.style.position = 'static';
+    row.innerHTML = `<b style="color:#ffd08a">${m.nick}:</b> ${m.text.replace(/</g,'&lt;')}`;
+    log.appendChild(row);
+    if(nearBottom) log.scrollTop = log.scrollHeight;
+  });
 
-    sendInviteBtn.addEventListener("click", async () => {
-      const target = normalizePhone(invitePhone.value);
-      if (!target || target === currentUser || !currentRoomId) {
-        inviteStatus.textContent = "Digite outro número válido.";
-        return;
-      }
-      const roomRef = ref(db, `rooms/${currentRoomId}`);
-      const snap = await get(roomRef);
-      const room = snap.val() || {};
-      const order = Array.isArray(room.order) ? room.order : [currentUser];
-      if (!order.includes(target)) {
-        order.push(target);
-        await update(roomRef, { order });
-      }
-      await push(ref(db, `inbox/${target}`), {
-        roomId: currentRoomId,
-        from: currentUser,
-        callType: currentCallType,
-        createdAt: Date.now()
-      });
-      invitePhone.value = "";
-      inviteStatus.textContent = `Convite enviado para ${target}.`;
-    });
+  spawn();
+  $('lobby').style.display = 'none';
+  $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('trocar').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
+  $('micBtn').style.display = 'grid';
+  $('ag').style.display = $('pu').style.display = 'block';
+}
 
-    function setMuteUI(muted) {
-      isMuted = muted;
-      muteBtn.textContent = muted ? "Ativar som" : "Silenciar";
-      muteBtn.className = muted ? "ghost" : "amber";
-    }
+$('trocar').onclick = ()=>{
+  if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
+  if(serverPlayersRef) serverPlayersRef.off();
+  if(serverChatRef) serverChatRef.off();
+  teardownVoice();
+  clearRemotes();
+  currentServer = null; chatOpen = false; logOpen = false; micOn = false; setMicUI();
+  $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('debugPanel').style.display = $('trocar').style.display = $('micBtn').style.display = $('chatToggle').style.display = $('chat').style.display = $('joy').style.display = $('ag').style.display = $('pu').style.display = 'none';
+  $('lobby').style.display = 'grid';
+};
 
-    muteBtn.addEventListener("click", async () => {
-      if (!currentRoomId || !currentUser) return;
-      const nextMute = !isMuted;
-      if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = !nextMute; });
-      setMuteUI(nextMute);
-      await update(ref(db, `rooms/${currentRoomId}/participants/${currentUser}`), { muted: nextMute });
-    });
+function sendChat(){
+  const inp = $('chatIn');
+  const text = inp.value.trim();
+  if(!text || !currentServer) return;
+  inp.value = '';
+  const nowMs = Date.now();
+  myBubble = text;
+  myBubbleUntil = nowMs + BUBBLE_MS;
+  localChar.bubble.set(text);
+  localChar.bubble.sprite.visible = true;
+  db.ref(`salas/${currentServer}/chat`).push({ nick: myNick, text, ts: nowMs }).catch(()=>{});
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+}
+$('chatSend').onclick = sendChat;
+$('chatIn').onkeydown = e=>{ if(e.key==='Enter') sendChat(); };
 
-    async function leaveRoomOnly() {
-      stopRingtone();
-      if (unsubOutgoing) { unsubOutgoing(); unsubOutgoing = null; }
-      if (currentRoomId && currentUser) {
-        try { await remove(ref(db, `rooms/${currentRoomId}/participants/${currentUser}`)); } catch (_) {}
-      }
-      if (unsubRoom) { unsubRoom(); unsubRoom = null; }
-      if (unsubSignals) { unsubSignals(); unsubSignals = null; }
-      Object.keys(peers).forEach(closePeer);
-      if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
-      currentRoomId = null;
-      incomingInvite = null;
-      roomOrder = [];
-      participantsData = {};
-      tilesGrid.innerHTML = "";
-      addPersonPanel.classList.add("hidden");
-      setMuteUI(false);
-      floatingCallTile.classList.add("hidden");
-      showScreen("dialer");
-    }
+const comp=new T.EffectComposer(ren,new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType}));comp.setPixelRatio(ren.getPixelRatio());comp.setSize(innerWidth,innerHeight);comp.addPass(new T.RenderPass(sc,cam));comp.addPass(new T.UnrealBloomPass(new T.Vector2(innerWidth/2,innerHeight/2),.65,.5,1.1));
+const fin=new T.ShaderPass({uniforms:{tDiffuse:{value:null},vel:{value:new T.Vector2},sp:{value:new T.Vector2},ray:{value:0}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 vel,sp;uniform float ray;varying vec2 u;void main(){vec3 c=vec3(0);for(int i=0;i<7;i++)c+=texture2D(tDiffuse,u+vel*(float(i)/6.-.5)).rgb;c/=7.;
+vec3 g=vec3(0);vec2 q=u,d=(sp-u)/32.;float w=1.;for(int i=0;i<32;i++){q+=d;g+=max(texture2D(tDiffuse,q).rgb-1.2,0.)*w;w*=.93;}c+=min(g*.04,vec3(.6))*ray;
+c*=.9;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);float l=dot(c,vec3(.21,.72,.07));c=mix(vec3(l),c,1.12);c+=mix(vec3(-.01,.005,.03),vec3(.02,.008,-.02),l);c*=1.-.35*dot(u-.5,u-.5);gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}`});comp.addPass(fin);
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)};
 
-    cancelOutBtn.addEventListener("click", leaveRoomOnly);
-    hangupBtn.addEventListener("click", leaveRoomOnly);
+const P={};const to=(k,v,dt)=>P[k]=T.MathUtils.damp(P[k]||0,v,12,dt);let ly=yaw,lp=pit,last=performance.now(),netTimer=0,uiTimer=0;
+ren.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;const p=man.position;
+let ix=jx+(keys.KeyD||0)-(keys.KeyA||0),iy=jy+(keys.KeyW||0)-(keys.KeyS||0),m=Math.min(Math.hypot(ix,iy),1);if(dead||!currentServer)m=0;
+const wat=Math.hypot(p.x-lx,p.z-lz)<lr+1&&hgt(p.x,p.z)<-.35;
+sp=T.MathUtils.damp(sp,m*(crouch?1.6:5.5)*(wat?.6:1),9,dt);
+if(m>.05){const mx=S(yaw)*iy-C(yaw)*ix,mz=C(yaw)*iy+S(yaw)*ix,h=Math.atan2(mx,mz);man.rotation.y+=Math.atan2(S(h-man.rotation.y),C(h-man.rotation.y))*Math.min(1,dt*12)}
+if(!dead&&currentServer){p.x=cl(p.x+S(man.rotation.y)*sp*dt,-590,590);p.z=cl(p.z+C(man.rotation.y)*sp*dt,-590,590)}
+boxes.forEach(([x,z,w,d])=>{const a=p.x-x,b=p.z-z;if(Math.abs(a)<w&&Math.abs(b)<d){if(w-Math.abs(a)<d-Math.abs(b))p.x=x+Math.sign(a)*w;else p.z=z+Math.sign(b)*d}});
+const wasAir=air,fall=vy,gy=hgt(p.x,p.z);vy-=12*dt;p.y+=vy*dt;if(p.y<=gy||(!air&&p.y-gy<.4)){p.y=gy;vy=0;air=0}
+const feet=wat&&p.y<-.3;
+if(feet){wetH=Math.max(wetH,Math.min(1.6,-.35-p.y+.2));uW.value=1;if(!dead&&sp>.3&&R()<dt*30){const o=R()<.5?.13:-.13;splash(p.x+C(man.rotation.y)*o,p.z-S(man.rotation.y)*o,7,.5+sp*.2)}}else{let shade=false;for(let k=1;k<13;k+=.7){const x=p.x-.62*k,z=p.z+.78*k;if(boxes.some(b=>Math.abs(x-b[0])<b[2]-.3&&Math.abs(z-b[1])<b[3]-.3)&&1+k*.23<4)shade=true}const near=Math.hypot(p.x,p.z)<3.5;uW.value=Math.max(0,uW.value-dt/(near?30:shade?600:120));if(!uW.value)wetH=0}
+if(wasAir&&!air&&feet){const k=cl(-fall/4,.5,1.5);splash(p.x,p.z,300,2.6*k);for(let i=0;i<3;i++)rip(p.x,p.z,2.5-i*.6);quake=.25;wetH=Math.max(wetH,1.3)}
+rt-=dt;if(feet&&rt<0){rip(p.x,p.z,sp>.3?.8:.2);rt=sp>.3?.22:1.2}
+lago.material.uniforms.t.value=t;
 
-    // Arrastar bolinha: esquerda = atender (verde), direita = recusar (vermelho)
-    let dragging = false, startX = 0, currentOffset = 0;
-    function resetKnob() {
-      currentOffset = 0;
-      slideKnob.classList.remove("dragging", "accept-ready", "decline-ready");
-      slideKnob.style.transform = "translate(-50%, -50%)";
-    }
-    slideKnob.addEventListener("pointerdown", (e) => {
-      dragging = true;
-      startX = e.clientX;
-      slideKnob.setPointerCapture(e.pointerId);
-      slideKnob.classList.add("dragging");
-    });
-    slideKnob.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      const maxOffset = (slideTrack.clientWidth - slideKnob.clientWidth) / 2 - 6;
-      currentOffset = Math.max(-maxOffset, Math.min(maxOffset, e.clientX - startX));
-      slideKnob.style.transform = `translate(calc(-50% + ${currentOffset}px), -50%)`;
-      slideKnob.classList.toggle("accept-ready", currentOffset <= -maxOffset * 0.65);
-      slideKnob.classList.toggle("decline-ready", currentOffset >= maxOffset * 0.65);
-    });
-    async function onPointerUp() {
-      if (!dragging) return;
-      dragging = false;
-      slideKnob.classList.remove("dragging");
-      const maxOffset = (slideTrack.clientWidth - slideKnob.clientWidth) / 2 - 6;
-      const action = currentOffset <= -maxOffset * 0.65 ? "accept" : currentOffset >= maxOffset * 0.65 ? "reject" : null;
-      resetKnob();
-      if (action === "accept") await acceptIncomingInvite();
-      else if (action === "reject") { stopRingtone(); incomingInvite = null; showScreen("dialer"); }
-    }
-    slideKnob.addEventListener("pointerup", onPointerUp);
-    slideKnob.addEventListener("pointercancel", onPointerUp);
+const ddx=p.x-dog.position.x,ddz=p.z-dog.position.z,dd=Math.hypot(ddx,ddz),ds=dd>2?Math.min(6,(dd-2)*2):0;
+if(ds>.05){dog.rotation.y=Math.atan2(ddx,ddz);dog.position.x+=ddx/dd*ds*dt;dog.position.z+=ddz/dd*ds*dt}
+const fd=Math.hypot(dog.position.x,dog.position.z);if(fd<2){dog.position.x*=2/(fd||1);dog.position.z*=2/(fd||1)}
+boxes.forEach(([x,z,w,d])=>{const a=dog.position.x-x,b=dog.position.z-z;if(Math.abs(a)<w&&Math.abs(b)<d){if(w-Math.abs(a)<d-Math.abs(b))dog.position.x=x+Math.sign(a)*w;else dog.position.z=z+Math.sign(b)*d}});
+const dg0=hgt(dog.position.x,dog.position.z),swim=dg0<-.75;dog.position.y=swim?-.78:dg0;
+localDog.dl.forEach((g,i)=>g.rotation.x=swim?(i<2?-.8:.7)+S(t*13+(i%2?Math.PI:0))*.8:S(t*7+(i===1||i===2?Math.PI:0))*(ds>.05?.7:0));
+localDog.tail.rotation.z=S(t*11)*.5;localDog.dh.rotation.y=ds>.05?0:S(t*.8)*.4;
 
-    const savedSession = loadSession();
-    if (savedSession?.phone && savedSession?.passHash) {
-      enterAccount(savedSession.phone, savedSession.passHash);
-    }
-  </script>
-</body>
-</html>
+uL.value=p.y+wetH;
+drops.forEach((d,i)=>{if(d.l>0){d.l-=dt;d.b-=9*dt;d.x+=d.a*dt;d.y+=d.b*dt;d.z+=d.c*dt;if(d.y<-.36)d.l=0}dp.set([d.x,d.l>0?d.y:-99,d.z],i*3)});dg.attributes.position.needsUpdate=true;
+const burn=currentServer&&!dead&&Math.hypot(p.x,p.z)<1.25&&p.y<1;if(burn){hp-=22*dt;hurt=1;if(hp<=0){hp=0;dead=.01}}hurt=Math.max(0,hurt-dt*2);
+$('dmg').style.opacity=hurt*(.6+.3*S(t*18));$('hp').firstChild.style.width=hp+'%';
+
+const w=cl(sp/1.6,0,1),run=cl((sp-2)/3,0,1);ph+=dt*(sp>.1?3.2+sp*1.4:0);cw=to('c',crouch&&!air?1:0,dt);const j=to('j',air,dt),br=S(t*1.8);
+let low=9;localChar.leg.forEach(({s,h,k,f},i)=>{const q=ph+i*Math.PI,a=-S(q)*(.45+run*.4)*w-cw*1.05-j*(i?.5:.9)-burn*.2,b=Math.max(0,C(q))*(.7+run*.9)*w+.04+cw*1.85+j*(i?1:1.4)+burn*.3;h.rotation.x=a;k.rotation.x=b;f.rotation.x=-(a+b)*(1-j*.6);h.rotation.z=s*.02;low=Math.min(low,.88-.45*C(a)-.43*C(a+b))});
+localChar.hips.position.y=.95-(air?0:low)+(1-w)*br*.004;localChar.spine.rotation.set(run*.2*w+cw*.55+br*.012+hurt*.25*S(t*14),-S(ph)*.17*w,0);
+localChar.arm.forEach(({s,a,e},i)=>{const q=ph+i*Math.PI;a.rotation.set(S(q)*(.4+run*.55)*w-j*1.1-cw*.3-hurt*.8,0,s*(.1+j*.6+hurt*.5+br*.01));e.rotation.x=-.18-w*.2-run*1.1-cw*.5-Math.max(0,-S(q))*w*.4-hurt});
+if(dead){dead=Math.min(dead+dt,1.4);const k=cl(dead/1.1,0,1);man.rotation.x=-1.52*k*k;p.y=gy+.16*k;if(dead>=1.4)$('fim').style.display='grid'}else man.rotation.x=0;
+
+const bubbleActive = myBubble && myBubbleUntil > Date.now();
+localChar.bubble.sprite.visible = !!bubbleActive;
+localChar.label.sprite.quaternion.copy(cam.quaternion);
+localChar.micIcon.quaternion.copy(cam.quaternion);
+localChar.bubble.sprite.quaternion.copy(cam.quaternion);
+
+for(const [id, e] of remotes.entries()){
+  e.char.root.position.lerp(e.targetPos, Math.min(1, dt*12));
+  e.char.root.rotation.y += Math.atan2(S(e.targetRy-e.char.root.rotation.y),C(e.targetRy-e.char.root.rotation.y))*Math.min(1,dt*12);
+  e.char.root.rotation.x = e.targetDead ? -1.45 : 0;
+  e.phase += dt*(e.targetSp>.3?3.2+e.targetSp*1.4:0);
+  const rw=cl(e.targetSp/1.6,0,1), rc=e.targetCrouch?1:0, rj=e.targetAir?1:0;
+  e.char.leg.forEach(({h,k},i)=>{const q=e.phase+i*Math.PI;h.rotation.x=-S(q)*.45*rw-rc*1.05-rj*.7;k.rotation.x=Math.max(0,C(q))*.7*rw+rc*1.85+rj*1.2});
+  e.char.spine.rotation.x = rc*.55;
+  e.char.arm.forEach(({s,a},i)=>{const q=e.phase+i*Math.PI;a.rotation.set(S(q)*.4*rw-rj*1.1-rc*.3,0,s*(.1+rj*.6));});
+  e.dogObj.dog.position.lerp(e.dogPos, Math.min(1, dt*10));
+  e.dogObj.dog.rotation.y = e.dogRy;
+  e.dogObj.tail.rotation.z = S(t*11)*.5;
+  e.dogObj.dl.forEach((g,i)=>g.rotation.x=e.dogSwim?(i<2?-.8:.7)+S(t*13+(i%2?Math.PI:0))*.8:S(t*7+(i===1||i===2?Math.PI:0))*(e.targetSp>.3?.7:0));
+  e.char.label.sprite.quaternion.copy(cam.quaternion);
+  e.char.micIcon.quaternion.copy(cam.quaternion);
+  e.char.bubble.sprite.quaternion.copy(cam.quaternion);
+
+  const pcEntry = pcs.get(id);
+  if(pcEntry){
+    const dist = p.distanceTo(e.char.root.position);
+    const vol = dist >= VOICE_MAX_DIST ? 0 : Math.pow(1 - dist / VOICE_MAX_DIST, 1.6);
+    pcEntry.audio.volume = vol;
+    pcEntry.lastVol = vol;
+    if(pcEntry.audio.paused && pcEntry.audio.srcObject) pcEntry.audio.play().catch(()=>{});
+  }
+}
+
+uiTimer += dt;
+if(uiTimer >= 0.5 && logOpen){ uiTimer = 0; updateVoiceStatus(); }
+
+if(currentServer && myPlayerRef){
+  netTimer += dt;
+  if(netTimer >= 0.09){
+    netTimer = 0;
+    myPlayerRef.set({
+      nick: myNick,
+      x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
+      ry: +man.rotation.y.toFixed(2), sp: +sp.toFixed(2),
+      air: air?1:0, crouch: crouch?1:0, dead: dead?1:0,
+      micOn: micOn?1:0,
+      bubble: bubbleActive ? myBubble : '',
+      bubbleUntil: bubbleActive ? myBubbleUntil : 0,
+      dog: { x:+dog.position.x.toFixed(2), y:+dog.position.y.toFixed(2), z:+dog.position.z.toFixed(2), ry:+dog.rotation.y.toFixed(2), swim:swim?1:0 },
+      ts: firebase.database.ServerValue.TIMESTAMP
+    }).catch(()=>{});
+  }
+}
+
+const tg=V(p.x,p.y+1.35-cw*.35,p.z),cp=V(-S(yaw)*C(pit),S(pit),-C(yaw)*C(pit)).multiplyScalar(4.2).add(tg);cp.y=Math.max(cp.y,hgt(cp.x,cp.z)+.3);quake=Math.max(0,quake-dt*.6);cam.position.copy(cp);cam.position.y+=S(t*55)*quake*.3;cam.lookAt(tg);
+sun.target.position.copy(p);sun.position.copy(p).addScaledVector(sunD,60);sky.position.copy(cam.position);sky.material.uniforms.t.value=t;
+wind.value=t;fl.intensity=2.6+ns(t*9,0)*1.6;fx.forEach(f=>f(dt));
+fin.uniforms.vel.value.set(cl((yaw-ly)*.25,-.03,.03),cl((pit-lp)*.25,-.03,.03));ly=yaw;lp=pit;
+cam.updateMatrixWorld();const s=V().copy(cam.position).addScaledVector(sunD,100).project(cam);fin.uniforms.sp.value.set(s.x*.5+.5,s.y*.5+.5);fin.uniforms.ray.value=s.z<1?cl(1.6-Math.hypot(s.x,s.y),0,1):0;
+comp.render()});
+</script></body></html>
