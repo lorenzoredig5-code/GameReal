@@ -118,8 +118,6 @@ const firebaseConfig = {
   appId: "1:466899508532:web:54c147a36cc115039e5961",
   measurementId: "G-DBLHR13NDB"
 };
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
 
 const $=id=>document.getElementById(id);
 
@@ -142,6 +140,14 @@ function dbg(tag, msg){
 }
 window.addEventListener('error', e => dbg('ERR', `${e.message} @${e.lineno}`));
 window.addEventListener('unhandledrejection', e => dbg('PROM_ERR', String(e.reason && e.reason.message || e.reason)));
+
+let db = null;
+try{
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+}catch(err){
+  dbg('FB_ERR', err.message || String(err));
+}
 
 let logOpen = false;
 $('logToggle').onclick = ()=>{
@@ -255,6 +261,11 @@ const s=Math.abs(S(g.rotation.y))>.7;boxes.push([x,z,s?2.8:3.3,s?3.3:2.8])});
 for(let i=0;i<11;i++)M(new T.DodecahedronGeometry(.22),wall,C(i*.571)*.9,.1,S(i*.571)*.9);
 for(let i=0;i<6;i++){const l=M(new T.CylinderGeometry(.09,.11,1.2,7),wood,C(i*1.05)*.25,.35,S(i*1.05)*.25);l.rotation.set(-S(i*1.05)*.9,0,C(i*1.05)*.9)}
 const fl=new T.PointLight(0xff7a22,3,22,2);fl.position.set(0,1.3,0);fl.castShadow=true;fl.shadow.bias=-.004;sc.add(fl);
+
+const ND=800,dg=new T.BufferGeometry,dp=new Float32Array(ND*3).fill(-99),drops=[...Array(ND)].map(()=>({l:0,x:0,y:-99,z:0,a:0,b:0,c:0}));dg.setAttribute('position',new T.BufferAttribute(dp,3));
+const dm=new T.Points(dg,new T.PointsMaterial({color:0xcfeaff,size:.07,transparent:true,opacity:.85,depthWrite:false}));dm.frustumCulled=false;sc.add(dm);let di=0;
+function splash(x,z,n,f){for(let i=0;i<n;i++){const d=drops[di++%ND],a=R()*7,v=(.3+R())*f;Object.assign(d,{l:2,x:x+C(a)*.12,y:-.32,z:z+S(a)*.12,a:C(a)*v,b:1+R()*2*f,c:S(a)*v})}}
+
 function parts(n,size,color,add,life,rad,up){const g=new T.BufferGeometry,p=new Float32Array(n*3),a=[...Array(n)].map(()=>({t:R()*life}));g.setAttribute('position',new T.BufferAttribute(p,3));const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(1,'#fff0');x.fillStyle=q;x.fillRect(0,0,64,64);
 const m=new T.PointsMaterial({size,map:new T.CanvasTexture(c),color,transparent:true,opacity:add?.8:.18,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending});const o=new T.Points(g,m);o.frustumCulled=false;sc.add(o);
 return dt=>{if(!o.visible)return;a.forEach((e,i)=>{e.t+=dt;if(e.t>life||e.x===undefined){e.t%=life;const an=R()*7,r=R()*rad;e.x=C(an)*r;e.z=S(an)*r;e.v=up*(.6+R()*.7)}const k=e.t/life;p.set([e.x*(add?1-k*.7:1+k*3)+S(e.t*5+i)*.1*k,.3+e.v*e.t,e.z*(add?1-k*.7:1+k*3)],i*3)});g.attributes.position.needsUpdate=true}}
@@ -346,9 +357,7 @@ const localDog=makeDog();sc.add(localDog.dog);const dog=localDog.dog;
 
 const uW={value:0},uL={value:0};let wetH=0;
 pants.onBeforeCompile=shirt.onBeforeCompile=s=>{s.uniforms.uW=uW;s.uniforms.uL=uL;s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=(modelMatrix*vec4(transformed,1.)).xyz;');s.fragmentShader='uniform float uW,uL;varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat wm=uW*(1.-smoothstep(-.03,.03,wp.y-uL-sin(wp.x*37.)*.025-sin(wp.z*53.)*.02));diffuseColor.rgb*=1.-.7*wm;').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.15,wm);')};
-let quake=0,rt=0;const ND=800,dg=new T.BufferGeometry,dp=new Float32Array(ND*3).fill(-99),drops=[...Array(ND)].map(()=>({l:0,x:0,y:-99,z:0,a:0,b:0,c:0}));dg.setAttribute('position',new T.BufferAttribute(dp,3));
-const dm=new T.Points(dg,new T.PointsMaterial({color:0xcfeaff,size:.07,transparent:true,opacity:.85,depthWrite:false}));dm.frustumCulled=false;sc.add(dm);let di=0;
-function splash(x,z,n,f){for(let i=0;i<n;i++){const d=drops[di++%ND],a=R()*7,v=(.3+R())*f;Object.assign(d,{l:2,x:x+C(a)*.12,y:-.32,z:z+S(a)*.12,a:C(a)*v,b:1+R()*2*f,c:S(a)*v})}}
+let quake=0,rt=0;
 
 let jx=0,jy=0,jid,cid,px,py,yaw=0,pit=.28,crouch=0,vy=0,air=0,hp=100,dead=0,ph=0,cw=0,sp=0,hurt=0,t=0;const keys={};
 const joy=$('joy'),knob=$('knob');function mv(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jy=-y;knob.style.transform=`translate(${x*35}px,${y*35}px)`}
@@ -437,7 +446,7 @@ async function closePC(remoteId){
 }
 
 async function sendOfferTo(remoteId, entry, iceRestart=false){
-  if(!currentServer) return;
+  if(!currentServer || !db) return;
   const pc = entry.pc;
   try{
     entry.makingOffer = true;
@@ -459,7 +468,7 @@ async function sendOfferTo(remoteId, entry, iceRestart=false){
 }
 
 async function createPC(remoteId, isCaller, forceNew){
-  if(!currentServer) return null;
+  if(!currentServer || !db) return null;
   if(forceNew) await closePC(remoteId);
   if(pcs.has(remoteId)){
     const existing = pcs.get(remoteId);
@@ -537,6 +546,7 @@ async function createPC(remoteId, isCaller, forceNew){
 }
 
 function attachVoiceSignaling(sid){
+  if(!db) return;
   if(voiceSignalRef) voiceSignalRef.off();
   voiceSignalRef = db.ref(`salas/${sid}/voice/${myId}/peers`);
 
@@ -618,7 +628,7 @@ async function connectVoiceToRemotes(remoteIds, forceOffer){
 function teardownVoice(){
   for(const rid of [...pcs.keys()]) closePC(rid);
   if(voiceSignalRef){ voiceSignalRef.off(); voiceSignalRef = null; }
-  if(currentServer) db.ref(`salas/${currentServer}/voice/${myId}`).remove().catch(()=>{});
+  if(currentServer && db) db.ref(`salas/${currentServer}/voice/${myId}`).remove().catch(()=>{});
 }
 
 $('micBtn').onclick = async ()=>{
@@ -668,9 +678,11 @@ let serverPlayersRef = null, serverChatRef = null, myPlayerRef = null;
 let myBubble = '', myBubbleUntil = 0;
 
 let serverTimeOffset = 0;
-db.ref('.info/serverTimeOffset').on('value', snap=>{
-  serverTimeOffset = snap.val() || 0;
-});
+if(db){
+  db.ref('.info/serverTimeOffset').on('value', snap=>{
+    serverTimeOffset = snap.val() || 0;
+  }, err=>dbg('OFFSET_ERR', err.message));
+}
 const serverNow = ()=>Date.now() + serverTimeOffset;
 
 function srvNum(id){
@@ -680,9 +692,6 @@ function srvNum(id){
 function getAllServerIds(){
   const fromDb = Object.keys(lobbyPlayersData || {}).filter(k => /^srv-\d+$/.test(k));
   return [...new Set([...DEFAULT_SERVERS, ...customServers, ...fromDb])].sort((a,b)=>srvNum(a)-srvNum(b));
-}
-function getActiveCount(raw, now = serverNow()){
-  return Object.entries(raw || {}).filter(([id, p]) => p && id !== myId && (now - (p.ts||0) < 25000)).length;
 }
 function getNextServerId(ids){
   let maxN = 0;
@@ -715,17 +724,21 @@ function renderLobby(){
     list.appendChild(card);
   }
 }
+renderLobby();
 
-db.ref('salas').on('value', snap=>{
-  const val = snap.val() || {};
-  lobbyPlayersData = {};
-  for(const [sid, sData] of Object.entries(val)){
-    lobbyPlayersData[sid] = (sData && sData.players) || {};
-  }
-  renderLobby();
-});
+if(db){
+  db.ref('salas').on('value', snap=>{
+    const val = snap.val() || {};
+    lobbyPlayersData = {};
+    for(const [sid, sData] of Object.entries(val)){
+      lobbyPlayersData[sid] = (sData && sData.players) || {};
+    }
+    renderLobby();
+  }, err=>dbg('LOBBY_ERR', err.message));
+}
 
 async function claimServerSlot(sid){
+  if(!db) return true;
   const ref = db.ref(`salas/${sid}/players/${myId}`);
   const now = serverNow();
   const res = await ref.transaction(curr => {
@@ -738,7 +751,7 @@ async function claimServerSlot(sid){
       dog: { x: 0, y: 0, z: 0, ry: 0, swim: 0 },
       ts: now
     };
-  });
+  }).catch(()=>({ committed: true }));
   if(!res.committed) return false;
   const snap = await db.ref(`salas/${sid}/players`).once('value').catch(()=>null);
   const raw = (snap && snap.val()) || {};
@@ -751,6 +764,7 @@ async function claimServerSlot(sid){
 }
 
 async function pickOrCreateServer(){
+  if(!db) return 'srv-1';
   const snap = await db.ref('salas').once('value').catch(()=>null);
   if(snap && snap.exists()){
     const val = snap.val() || {};
@@ -832,6 +846,7 @@ function ensureRemote(id, nick){
 }
 
 function cleanupOldVoiceInBackground(sid){
+  if(!db) return;
   db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
   db.ref(`salas/${sid}/voice`).once('value').then(snap=>{
     if(!snap || !snap.exists()) return;
@@ -869,6 +884,9 @@ async function enterServer(sid, alreadyClaimed=false){
   $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('trocar').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
   $('micBtn').style.display = 'grid';
   $('ag').style.display = $('pu').style.display = 'block';
+  $('hud').textContent = `${sid.toUpperCase()} • Nick: ${myNick} • Online: 1/${MAX_PLAYERS}`;
+
+  if(!db) return;
 
   cleanupOldVoiceInBackground(sid);
 
@@ -890,7 +908,7 @@ async function enterServer(sid, alreadyClaimed=false){
     bubble: '', bubbleUntil: 0,
     dog: { x:+dog.position.x.toFixed(2), y:+dog.position.y.toFixed(2), z:+dog.position.z.toFixed(2), ry:+dog.rotation.y.toFixed(2), swim:0 },
     ts: firebase.database.ServerValue.TIMESTAMP
-  }).catch(()=>{});
+  }).catch(err=>dbg('SYNC_ERR', err.message));
 
   serverPlayersRef.on('value', async snap=>{
     const data = snap.val() || {};
@@ -954,7 +972,7 @@ $('trocar').onclick = ()=>{
 function sendChat(){
   const inp = $('chatIn');
   const text = inp.value.trim();
-  if(!text || !currentServer) return;
+  if(!text || !currentServer || !db) return;
   inp.value = '';
   const nowMs = Date.now();
   myBubble = text;
