@@ -105,7 +105,7 @@ button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;back
 <script>
 const MAX_PLAYERS = 10;
 const BUBBLE_MS = 5000;
-const VOICE_MAX_DIST = 35;
+const VOICE_MAX_DIST = 45;
 const DEFAULT_SERVERS = ['srv-1'];
 
 const firebaseConfig = {
@@ -121,7 +121,6 @@ const firebaseConfig = {
 
 const $=id=>document.getElementById(id);
 
-/* Logger completo na tela */
 const logLines = [];
 function dbg(tag, msg){
   const t = new Date().toTimeString().slice(0,8);
@@ -367,7 +366,7 @@ const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}}
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 
-/* WebRTC para ouvir outros jogadores */
+/* ================= VOZ HÍBRIDA: WebRTC P2P + Fallback RTDB Walkie-Talkie ================= */
 const rtcCfg = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -379,15 +378,30 @@ let micOn = false, localStream = null, currentServer = null, voiceSessionId = ''
 const pcs = new Map();
 let voiceSignalRef = null;
 let audioUnlocked = false;
+let audioCtx = null;
+
+// Fallback RTDB chunks
+let mediaRec = null, chunkTimer = null, relayEnabled = true, chunksRef = null, chunksStartedAt = 0;
+const chunkQueue = [];
+let playingChunk = false;
+let chunksTx = 0, chunksRx = 0;
 
 function unlockAudioOutputs(){
   audioUnlocked = true;
+  try{
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(AC) audioCtx = new AC();
+    }
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  }catch(_){}
   for(const e of pcs.values()){
     if(e.audio && e.audio.srcObject){
       e.audio.muted = false;
       e.audio.play().catch(()=>{});
     }
   }
+  pumpChunkQueue();
 }
 
 function setMicUI(){
@@ -396,12 +410,130 @@ function setMicUI(){
 }
 
 function updateVoiceStatus(){
-  const parts = [`MIC: ${micOn ? 'ON' : 'OFF'} | PEERS: ${pcs.size} | AUDIO_UNLOCK: ${audioUnlocked ? 'OK' : 'NO'}`];
+  const rtcConnectedCount = [...pcs.values()].filter(e => e.pc.iceConnectionState === 'connected' || e.pc.iceConnectionState === 'completed').length;
+  const parts = [
+    `MIC: ${micOn ? 'ON' : 'OFF'} | PEERS: ${pcs.size} (RTC_OK:${rtcConnectedCount}) | RELAY: ${relayEnabled ? 'ON' : 'OFF'} TX:${chunksTx} RX:${chunksRx}`
+  ];
   for(const [rid, e] of pcs.entries()){
     const pc = e.pc;
-    parts.push(`${rid.slice(0,8)}: sig=${pc.signalingState} ice=${pc.iceConnectionState} conn=${pc.connectionState} tr=${e.tracks} vol=${(e.lastVol||0).toFixed(2)}`);
+    parts.push(`${rid.slice(0,8)}: ice=${pc.iceConnectionState} sig=${pc.signalingState} tr=${e.tracks} vol=${(e.lastVol||0).toFixed(2)}`);
   }
   $('voiceStatus').textContent = parts.join('\n');
+}
+
+function computeDistVolume(x, y, z){
+  const p = man.position;
+  const d = Math.hypot((x||p.x)-p.x, (y||p.y)-p.y, (z||p.z)-p.z);
+  if(d >= VOICE_MAX_DIST) return 0;
+  return Math.max(0.15, Math.pow(1 - d / VOICE_MAX_DIST, 1.35));
+}
+
+function pumpChunkQueue(){
+  if(playingChunk || !chunkQueue.length) return;
+  const item = chunkQueue.shift();
+  if(!item) return;
+  const vol = computeDistVolume(item.x, item.y, item.z);
+  if(vol <= 0){ pumpChunkQueue(); return; }
+  playingChunk = true;
+  const a = new Audio(item.dataUrl);
+  a.volume = Math.min(1, vol);
+  a.playsInline = true;
+  const done = ()=>{ playingChunk = false; pumpChunkQueue(); };
+  a.onended = done;
+  a.onerror = done;
+  a.play().then(()=>{ audioUnlocked = true; }).catch(done);
+}
+
+function pickRecorderMime(){
+  if(typeof MediaRecorder === 'undefined') return '';
+  const list = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+  for(const m of list){
+    if(MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return '';
+}
+
+function startChunkRecorder(){
+  stopChunkRecorder();
+  if(!localStream || !micOn || !currentServer || !db || !relayEnabled) return;
+  if(typeof MediaRecorder === 'undefined'){ dbg('RELAY', 'MediaRecorder indisponível'); return; }
+  const mime = pickRecorderMime();
+  let rec;
+  try{
+    rec = mime ? new MediaRecorder(localStream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(localStream);
+  }catch(e){
+    dbg('RELAY_ERR', `rec: ${e.message}`);
+    return;
+  }
+  const ref = db.ref(`salas/${currentServer}/voiceChunks/${myId}`);
+  ref.onDisconnect().remove();
+
+  rec.ondataavailable = (ev)=>{
+    if(!micOn || !currentServer || !db || !ev.data || ev.data.size < 250) return;
+    const reader = new FileReader();
+    reader.onloadend = ()=>{
+      if(!micOn || !currentServer || !db) return;
+      const dataUrl = reader.result;
+      if(typeof dataUrl !== 'string' || dataUrl.length > 260000) return;
+      const p = man.position;
+      const itemRef = ref.push();
+      itemRef.set({
+        nick: myNick,
+        x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1),
+        ts: Date.now(),
+        data: dataUrl
+      }).then(()=>{ chunksTx++; }).catch(()=>{});
+      // Limpa chunks antigos do próprio usuário
+      ref.orderByChild('ts').endAt(Date.now() - 8000).once('value').then(snap=>{
+        snap.forEach(ch => ch.ref.remove().catch(()=>{}));
+      }).catch(()=>{});
+    };
+    reader.readAsDataURL(ev.data);
+  };
+
+  try{
+    rec.start();
+    mediaRec = rec;
+    chunkTimer = setInterval(()=>{
+      if(!micOn || !mediaRec || mediaRec.state !== 'recording') return;
+      try{
+        mediaRec.stop();
+        mediaRec.start();
+      }catch(_){}
+    }, 950);
+    dbg('RELAY', `gravando chunks (${mime||'default'})`);
+  }catch(e){
+    dbg('RELAY_ERR', `start: ${e.message}`);
+  }
+}
+
+function stopChunkRecorder(){
+  if(chunkTimer){ clearInterval(chunkTimer); chunkTimer = null; }
+  if(mediaRec){
+    try{ if(mediaRec.state !== 'inactive') mediaRec.stop(); }catch(_){}
+    mediaRec = null;
+  }
+}
+
+function attachChunkListener(sid){
+  if(chunksRef){ chunksRef.off(); chunksRef = null; }
+  if(!db) return;
+  chunksStartedAt = Date.now() - 1000;
+  chunksRef = db.ref(`salas/${sid}/voiceChunks`);
+  chunksRef.on('child_added', snap=>{
+    const senderId = snap.key;
+    if(!senderId || senderId === myId) return;
+    const chRef = db.ref(`salas/${sid}/voiceChunks/${senderId}`).orderByChild('ts').startAt(chunksStartedAt);
+    chRef.on('child_added', cSnap=>{
+      const v = cSnap.val();
+      if(!v || !v.data) return;
+      if(Date.now() - (v.ts||0) > 7000) return;
+      chunksRx++;
+      if(chunkQueue.length > 12) chunkQueue.shift();
+      chunkQueue.push(v);
+      pumpChunkQueue();
+    });
+  });
 }
 
 async function attachLocalTracksToPC(pc){
@@ -413,7 +545,6 @@ async function attachLocalTracksToPC(pc){
       await existing.replaceTrack(tr).catch(()=>{});
     } else {
       pc.addTrack(tr, localStream);
-      dbg('RTC', `addTrack ${tr.kind} enabled=${tr.enabled}`);
     }
   }
 }
@@ -462,7 +593,7 @@ async function sendOfferTo(remoteId, entry, iceRestart=false){
       offer: { type: offer.type, sdp: offer.sdp },
       ts: Date.now()
     });
-    dbg('OFFER_TX', `-> ${remoteId.slice(0,8)}${iceRestart?' (restart)':''}`);
+    dbg('OFFER_TX', `-> ${remoteId.slice(0,8)}`);
   }catch(err){
     dbg('OFFER_ERR', `${remoteId.slice(0,8)} ${err.message}`);
   }finally{
@@ -481,7 +612,6 @@ async function createPC(remoteId, isCaller, forceNew){
     return existing;
   }
 
-  dbg('RTC', `createPC remote=${remoteId.slice(0,8)} caller=${isCaller}`);
   const pc = new RTCPeerConnection(rtcCfg);
   const audio = document.createElement('audio');
   audio.autoplay = true; audio.playsInline = true; audio.muted = false; audio.volume = 1;
@@ -491,29 +621,22 @@ async function createPC(remoteId, isCaller, forceNew){
   const entry = {
     pc, audio, iceQueue:[], candRefs:[],
     lastOfferKey:'', lastAnswerKey:'', tracks:0, lastVol:1,
-    makingOffer:false, ignoreOffer:false, isSettingRemote:false, polite, activeSession:''
+    makingOffer:false, ignoreOffer:false, polite, activeSession:''
   };
   pcs.set(remoteId, entry);
-
   await attachLocalTracksToPC(pc);
 
-  pc.onicegatheringstatechange = ()=>{ dbg('ICE_GATHER', `${remoteId.slice(0,8)} -> ${pc.iceGatheringState}`); updateVoiceStatus(); };
   pc.oniceconnectionstatechange = ()=>{
     dbg('ICE', `${remoteId.slice(0,8)} -> ${pc.iceConnectionState}`);
-    if(pc.iceConnectionState === 'failed' && polite) sendOfferTo(remoteId, entry, true);
     updateVoiceStatus();
   };
-  pc.onconnectionstatechange = ()=>{ dbg('CONN', `${remoteId.slice(0,8)} -> ${pc.connectionState}`); updateVoiceStatus(); };
-  pc.onsignalingstatechange = ()=>{ dbg('SIG', `${remoteId.slice(0,8)} -> ${pc.signalingState}`); updateVoiceStatus(); };
-
   pc.ontrack = (ev)=>{
     entry.tracks++;
     const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
     audio.srcObject = stream;
     audio.muted = false;
     audio.volume = 1;
-    audio.play()
-      .then(()=>{ audioUnlocked = true; dbg('AUDIO', `play OK ${remoteId.slice(0,8)}`); })
+    audio.play().then(()=>{ audioUnlocked = true; dbg('AUDIO', `RTC play OK ${remoteId.slice(0,8)}`); })
       .catch(err=>dbg('AUDIO_ERR', `${remoteId.slice(0,8)} ${err.message}`));
     updateVoiceStatus();
   };
@@ -522,7 +645,6 @@ async function createPC(remoteId, isCaller, forceNew){
   pc.onicecandidate = (ev)=>{
     if(ev.candidate){
       const c = ev.candidate.toJSON();
-      dbg('CAND_TX', `${remoteId.slice(0,8)} ${c.type || 'cand'}`);
       myCandRef.push({ ...c, session: entry.activeSession || voiceSessionId }).catch(()=>{});
     }
   };
@@ -533,19 +655,12 @@ async function createPC(remoteId, isCaller, forceNew){
     const c = snap.val(); if(!c) return;
     if(entry.remoteSession && c.session && c.session !== entry.remoteSession) return;
     try{
-      if(pc.remoteDescription && pc.remoteDescription.type){
-        await pc.addIceCandidate(new RTCIceCandidate(c));
-      } else {
-        entry.iceQueue.push(c);
-      }
-    }catch(e){
-      if(!entry.ignoreOffer) dbg('CAND_ERR', e.message);
-    }
+      if(pc.remoteDescription && pc.remoteDescription.type) await pc.addIceCandidate(new RTCIceCandidate(c));
+      else entry.iceQueue.push(c);
+    }catch(_){}
   });
 
-  if(isCaller){
-    await sendOfferTo(remoteId, entry, false);
-  }
+  if(isCaller) await sendOfferTo(remoteId, entry, false);
   updateVoiceStatus();
   return entry;
 }
@@ -559,7 +674,6 @@ function attachVoiceSignaling(sid){
     const remoteId = snap.key;
     const val = snap.val();
     if(!remoteId || remoteId===myId || !val) return;
-
     const entry = await createPC(remoteId, false, false);
     if(!entry) return;
     const pc = entry.pc;
@@ -569,16 +683,10 @@ function attachVoiceSignaling(sid){
       if(offerKey !== entry.lastOfferKey){
         const offerCollision = entry.makingOffer || pc.signalingState !== 'stable';
         entry.ignoreOffer = !entry.polite && offerCollision;
-        if(entry.ignoreOffer){
-          dbg('GLARE_IGN', `<- ${remoteId.slice(0,8)}`);
-          return;
-        }
-
+        if(entry.ignoreOffer) return;
         entry.lastOfferKey = offerKey;
         entry.remoteSession = val.session || '';
-        dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
         try{
-          entry.isSettingRemote = true;
           if(offerCollision && pc.signalingState === 'have-local-offer'){
             await pc.setLocalDescription({ type: 'rollback' }).catch(()=>{});
           }
@@ -598,21 +706,15 @@ function attachVoiceSignaling(sid){
             ts: Date.now()
           });
           dbg('ANS_TX', `-> ${remoteId.slice(0,8)}`);
-        }catch(err){
-          dbg('OFFER_RX_ERR', `${remoteId.slice(0,8)} ${err.message}`);
-        }finally{
-          entry.isSettingRemote = false;
-        }
+        }catch(err){ dbg('OFFER_RX_ERR', err.message); }
       }
     }
-
     if(val.answer && val.answer.sdp){
       const ansKey = `${val.session || ''}::${val.answer.sdp}`;
       if(ansKey !== entry.lastAnswerKey && pc.signalingState === 'have-local-offer'){
         entry.lastAnswerKey = ansKey;
         entry.remoteSession = val.session || entry.remoteSession;
-        dbg('ANS_RX', `<- ${remoteId.slice(0,8)}`);
-        await pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(e=>dbg('ANS_ERR', e.message));
+        await pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(()=>{});
         for(const c of entry.iceQueue){
           if(!entry.remoteSession || !c.session || c.session === entry.remoteSession){
             await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
@@ -622,7 +724,6 @@ function attachVoiceSignaling(sid){
       }
     }
   };
-
   voiceSignalRef.on('child_added', handlePeerData);
   voiceSignalRef.on('child_changed', handlePeerData);
 }
@@ -633,9 +734,7 @@ async function connectVoiceToRemotes(remoteIds, forceOffer){
     if(rid === myId) continue;
     const existing = pcs.get(rid);
     if(!existing){
-      if(myId < rid || forceOffer){
-        await createPC(rid, true, false);
-      }
+      if(myId < rid || forceOffer) await createPC(rid, true, false);
     } else if(forceOffer && existing.pc.signalingState === 'stable' && !existing.makingOffer){
       await sendOfferTo(rid, existing, false);
     }
@@ -643,9 +742,14 @@ async function connectVoiceToRemotes(remoteIds, forceOffer){
 }
 
 function teardownVoice(){
+  stopChunkRecorder();
+  if(chunksRef){ chunksRef.off(); chunksRef = null; }
   for(const rid of [...pcs.keys()]) closePC(rid);
   if(voiceSignalRef){ voiceSignalRef.off(); voiceSignalRef = null; }
-  if(currentServer && db) db.ref(`salas/${currentServer}/voice/${myId}`).remove().catch(()=>{});
+  if(currentServer && db){
+    db.ref(`salas/${currentServer}/voice/${myId}`).remove().catch(()=>{});
+    db.ref(`salas/${currentServer}/voiceChunks/${myId}`).remove().catch(()=>{});
+  }
 }
 
 $('micBtn').onclick = async ()=>{
@@ -656,7 +760,12 @@ $('micBtn').onclick = async ()=>{
     localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
     setMicUI();
     dbg('MIC', `toggle -> ${micOn ? 'ON' : 'OFF'}`);
-    if(micOn) await connectVoiceToRemotes([...remotes.keys()], true);
+    if(micOn){
+      startChunkRecorder();
+      await connectVoiceToRemotes([...remotes.keys()], true);
+    } else {
+      stopChunkRecorder();
+    }
     updateVoiceStatus();
   }catch(err){
     dbg('MIC_ERR', err.message || String(err));
@@ -671,11 +780,9 @@ $('btnForceVoice').onclick = async ()=>{
     micOn = true;
     localStream.getAudioTracks().forEach(tr => tr.enabled = true);
     setMicUI();
-    dbg('VOICE', 'forçando reconexão...');
+    startChunkRecorder();
     await connectVoiceToRemotes([...remotes.keys()], true);
-  }catch(err){
-    dbg('VOICE_ERR', err.message);
-  }
+  }catch(err){ dbg('VOICE_ERR', err.message); }
 };
 
 /* Chat cinza recolhível */
@@ -696,16 +803,11 @@ let myBubble = '', myBubbleUntil = 0;
 
 let serverTimeOffset = 0;
 if(db){
-  db.ref('.info/serverTimeOffset').on('value', snap=>{
-    serverTimeOffset = snap.val() || 0;
-  }, err=>dbg('OFFSET_ERR', err.message));
+  db.ref('.info/serverTimeOffset').on('value', snap=>{ serverTimeOffset = snap.val() || 0; }, err=>dbg('OFFSET_ERR', err.message));
 }
 const serverNow = ()=>Date.now() + serverTimeOffset;
 
-function srvNum(id){
-  const m = /^srv-(\d+)$/.exec(id);
-  return m ? +m[1] : 999999;
-}
+function srvNum(id){ const m = /^srv-(\d+)$/.exec(id); return m ? +m[1] : 999999; }
 function getAllServerIds(){
   const fromDb = Object.keys(lobbyPlayersData || {}).filter(k => /^srv-\d+$/.test(k));
   return [...new Set([...DEFAULT_SERVERS, ...customServers, ...fromDb])].sort((a,b)=>srvNum(a)-srvNum(b));
@@ -760,11 +862,8 @@ async function claimServerSlot(sid){
   const res = await ref.transaction(curr => {
     if(curr) return curr;
     return {
-      nick: myNick,
-      x: 3, y: 0, z: 4.5, ry: -2.5, sp: 0,
-      air: 0, crouch: 0, dead: 0, micOn: 0,
-      bubble: '', bubbleUntil: 0,
-      dog: { x: 0, y: 0, z: 0, ry: 0, swim: 0 },
+      nick: myNick, x: 3, y: 0, z: 4.5, ry: -2.5, sp: 0, air: 0, crouch: 0, dead: 0, micOn: 0,
+      bubble: '', bubbleUntil: 0, dog: { x: 0, y: 0, z: 0, ry: 0, swim: 0 },
       ts: firebase.database.ServerValue.TIMESTAMP
     };
   }).catch(()=>({ committed: true }));
@@ -773,10 +872,7 @@ async function claimServerSlot(sid){
   const raw = (snap && snap.val()) || {};
   const now = serverNow();
   const activeCount = Object.entries(raw).filter(([, p]) => p && (now - (p.ts||0) < 25000)).length;
-  if(activeCount > MAX_PLAYERS){
-    await ref.remove().catch(()=>{});
-    return false;
-  }
+  if(activeCount > MAX_PLAYERS){ await ref.remove().catch(()=>{}); return false; }
   return true;
 }
 
@@ -786,24 +882,17 @@ async function pickOrCreateServer(){
   if(snap && snap.exists()){
     const val = snap.val() || {};
     lobbyPlayersData = {};
-    for(const [sid, sData] of Object.entries(val)){
-      lobbyPlayersData[sid] = (sData && sData.players) || {};
-    }
+    for(const [sid, sData] of Object.entries(val)) lobbyPlayersData[sid] = (sData && sData.players) || {};
   }
   const now = serverNow();
   const ids = getAllServerIds();
   for(const sid of ids){
     const raw = lobbyPlayersData[sid] || {};
     const count = Object.entries(raw).filter(([, p]) => p && (now - (p.ts||0) < 25000)).length;
-    if(count < MAX_PLAYERS){
-      if(await claimServerSlot(sid)) return sid;
-    }
+    if(count < MAX_PLAYERS && await claimServerSlot(sid)) return sid;
   }
   const newId = getNextServerId(ids);
-  if(!customServers.includes(newId)){
-    customServers.push(newId);
-    localStorage.setItem('vila_custom_srvs', JSON.stringify(customServers));
-  }
+  if(!customServers.includes(newId)){ customServers.push(newId); localStorage.setItem('vila_custom_srvs', JSON.stringify(customServers)); }
   await claimServerSlot(newId);
   return newId;
 }
@@ -811,51 +900,33 @@ async function pickOrCreateServer(){
 $('btnQuickJoin').onclick = async ()=>{
   unlockAudioOutputs();
   $('btnQuickJoin').disabled = true;
-  try{
-    const sid = await pickOrCreateServer();
-    await enterServer(sid, true);
-  }finally{
-    $('btnQuickJoin').disabled = false;
-  }
+  try{ const sid = await pickOrCreateServer(); await enterServer(sid, true); }
+  finally{ $('btnQuickJoin').disabled = false; }
 };
 
 $('srvList').onclick = async (e)=>{
   unlockAudioOutputs();
-  const joinId = e.target.dataset.join;
-  const expId = e.target.dataset.exp;
-  if(expId){
-    if(expandedServers.has(expId)) expandedServers.delete(expId);
-    else expandedServers.add(expId);
-    renderLobby();
-    return;
-  }
+  const joinId = e.target.dataset.join, expId = e.target.dataset.exp;
+  if(expId){ if(expandedServers.has(expId)) expandedServers.delete(expId); else expandedServers.add(expId); renderLobby(); return; }
   if(joinId){
     const ok = await claimServerSlot(joinId);
     if(ok) await enterServer(joinId, true);
-    else {
-      const sid = await pickOrCreateServer();
-      await enterServer(sid, true);
-    }
+    else { const sid = await pickOrCreateServer(); await enterServer(sid, true); }
   }
 };
 
 $('btnNewSrv').onclick = ()=>{
-  const ids = getAllServerIds();
-  const sid = getNextServerId(ids);
+  const sid = getNextServerId(getAllServerIds());
   customServers.push(sid);
   localStorage.setItem('vila_custom_srvs', JSON.stringify(customServers));
   renderLobby();
 };
 
 const remotes = new Map();
-function clearRemotes(){
-  for(const e of remotes.values()) sc.remove(e.char.root, e.dogObj.dog);
-  remotes.clear();
-}
+function clearRemotes(){ for(const e of remotes.values()) sc.remove(e.char.root, e.dogObj.dog); remotes.clear(); }
 function ensureRemote(id, nick){
   if(remotes.has(id)) return remotes.get(id);
-  const char=makeCharacter(true);
-  const dogObj=makeDog();
+  const char=makeCharacter(true), dogObj=makeDog();
   sc.add(char.root, dogObj.dog);
   const entry={char,dogObj,nick,targetPos:V(0,0,0),targetRy:0,targetSp:0,targetAir:0,targetCrouch:0,targetDead:0,dogPos:V(0,0,0),dogRy:0,dogSwim:0,phase:0,lastNick:'',lastBubble:'',micOn:false};
   remotes.set(id,entry);
@@ -865,15 +936,7 @@ function ensureRemote(id, nick){
 function cleanupOldVoiceInBackground(sid){
   if(!db) return;
   db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
-  db.ref(`salas/${sid}/voice`).once('value').then(snap=>{
-    if(!snap || !snap.exists()) return;
-    const vData = snap.val() || {};
-    Object.keys(vData).forEach(otherId=>{
-      if(otherId !== myId){
-        db.ref(`salas/${sid}/voice/${otherId}/peers/${myId}`).remove().catch(()=>{});
-      }
-    });
-  }).catch(()=>{});
+  db.ref(`salas/${sid}/voiceChunks/${myId}`).remove().catch(()=>{});
 }
 
 async function enterServer(sid, alreadyClaimed=false){
@@ -887,8 +950,7 @@ async function enterServer(sid, alreadyClaimed=false){
   hasMsg = false; chatOpen = false; logOpen = false;
   $('chat').style.display = $('debugPanel').style.display = 'none';
   $('logToggle').textContent = 'Log';
-  $('chatLog').className = 'empty';
-  $('chatLog').textContent = 'Nenhuma mensagem recente';
+  $('chatLog').className = 'empty'; $('chatLog').textContent = 'Nenhuma mensagem recente';
   updateChatBtn();
 
   joinedAt = serverNow();
@@ -904,7 +966,6 @@ async function enterServer(sid, alreadyClaimed=false){
   $('hud').textContent = `${sid.toUpperCase()} • Nick: ${myNick} • Online: 1/${MAX_PLAYERS}`;
 
   if(!db) return;
-
   cleanupOldVoiceInBackground(sid);
 
   serverPlayersRef = db.ref(`salas/${sid}/players`);
@@ -913,17 +974,13 @@ async function enterServer(sid, alreadyClaimed=false){
   myPlayerRef.onDisconnect().remove();
   db.ref(`salas/${sid}/voice/${myId}`).onDisconnect().remove();
   attachVoiceSignaling(sid);
+  attachChunkListener(sid);
 
-  if(!alreadyClaimed){
-    await claimServerSlot(sid);
-  }
+  if(!alreadyClaimed) await claimServerSlot(sid);
   myPlayerRef.set({
-    nick: myNick,
-    x: +man.position.x.toFixed(2), y: +man.position.y.toFixed(2), z: +man.position.z.toFixed(2),
-    ry: +man.rotation.y.toFixed(2), sp: 0,
-    air: 0, crouch: 0, dead: 0, micOn: 0,
-    bubble: '', bubbleUntil: 0,
-    dog: { x:+dog.position.x.toFixed(2), y:+dog.position.y.toFixed(2), z:+dog.position.z.toFixed(2), ry:+dog.rotation.y.toFixed(2), swim:0 },
+    nick: myNick, x: +man.position.x.toFixed(2), y: +man.position.y.toFixed(2), z: +man.position.z.toFixed(2),
+    ry: +man.rotation.y.toFixed(2), sp: 0, air: 0, crouch: 0, dead: 0, micOn: 0,
+    bubble: '', bubbleUntil: 0, dog: { x:+dog.position.x.toFixed(2), y:+dog.position.y.toFixed(2), z:+dog.position.z.toFixed(2), ry:+dog.rotation.y.toFixed(2), swim:0 },
     ts: firebase.database.ServerValue.TIMESTAMP
   }).catch(err=>dbg('SYNC_ERR', err.message));
 
@@ -933,16 +990,14 @@ async function enterServer(sid, alreadyClaimed=false){
     let count = 0;
     const now = serverNow();
     for(const [id, d] of Object.entries(data)){
-      if(!d || id===myId) continue;
-      if(now - (d.ts||0) > 25000) continue;
+      if(!d || id===myId || now - (d.ts||0) > 25000) continue;
       seen.add(id); count++;
       const e = ensureRemote(id, d.nick || '??????????');
       e.nick = d.nick || e.nick;
       e.targetPos.set(d.x||0, d.y||0, d.z||0);
       e.targetRy = d.ry||0; e.targetSp = d.sp||0;
       e.targetAir = d.air?1:0; e.targetCrouch = d.crouch?1:0; e.targetDead = d.dead?1:0;
-      e.micOn = !!d.micOn;
-      e.char.micIcon.visible = e.micOn;
+      e.micOn = !!d.micOn; e.char.micIcon.visible = e.micOn;
       if(d.dog){ e.dogPos.set(d.dog.x||0, d.dog.y||0, d.dog.z||0); e.dogRy = d.dog.ry||0; e.dogSwim = d.dog.swim?1:0; }
       if(e.nick !== e.lastNick){ e.lastNick = e.nick; e.char.label.set(e.nick); }
       const showB = d.bubble && d.bubbleUntil > Date.now();
@@ -951,10 +1006,7 @@ async function enterServer(sid, alreadyClaimed=false){
       e.char.bubble.sprite.visible = !!bText;
     }
     for(const [id, e] of remotes.entries()){
-      if(!seen.has(id)){
-        sc.remove(e.char.root, e.dogObj.dog); remotes.delete(id);
-        closePC(id);
-      }
+      if(!seen.has(id)){ sc.remove(e.char.root, e.dogObj.dog); remotes.delete(id); closePC(id); }
     }
     $('hud').textContent = `${sid.toUpperCase()} • Nick: ${myNick} • Online: ${count + 1}/${MAX_PLAYERS}`;
     await connectVoiceToRemotes([...seen], false);
@@ -962,13 +1014,11 @@ async function enterServer(sid, alreadyClaimed=false){
   });
 
   serverChatRef.on('child_added', snap=>{
-    const m = snap.val();
-    if(!m || !m.text) return;
+    const m = snap.val(); if(!m || !m.text) return;
     if(!hasMsg){ hasMsg = true; $('chatLog').className = ''; $('chatLog').innerHTML = ''; }
     const log = $('chatLog');
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 45;
-    const row = document.createElement('div');
-    row.style.position = 'static';
+    const row = document.createElement('div'); row.style.position = 'static';
     row.innerHTML = `<b style="color:#ffd08a">${m.nick}:</b> ${m.text.replace(/</g,'&lt;')}`;
     log.appendChild(row);
     if(nearBottom) log.scrollTop = log.scrollHeight;
@@ -979,23 +1029,19 @@ $('trocar').onclick = ()=>{
   if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
   if(serverPlayersRef) serverPlayersRef.off();
   if(serverChatRef) serverChatRef.off();
-  teardownVoice();
-  clearRemotes();
+  teardownVoice(); clearRemotes();
   currentServer = null; chatOpen = false; logOpen = false; micOn = false; setMicUI();
   $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('debugPanel').style.display = $('trocar').style.display = $('micBtn').style.display = $('chatToggle').style.display = $('chat').style.display = $('joy').style.display = $('ag').style.display = $('pu').style.display = 'none';
   $('lobby').style.display = 'grid';
 };
 
 function sendChat(){
-  const inp = $('chatIn');
-  const text = inp.value.trim();
+  const inp = $('chatIn'), text = inp.value.trim();
   if(!text || !currentServer || !db) return;
   inp.value = '';
   const nowMs = Date.now();
-  myBubble = text;
-  myBubbleUntil = nowMs + BUBBLE_MS;
-  localChar.bubble.set(text);
-  localChar.bubble.sprite.visible = true;
+  myBubble = text; myBubbleUntil = nowMs + BUBBLE_MS;
+  localChar.bubble.set(text); localChar.bubble.sprite.visible = true;
   db.ref(`salas/${currentServer}/chat`).push({ nick: myNick, text, ts: nowMs }).catch(()=>{});
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
 }
@@ -1009,30 +1055,18 @@ vec3 g=vec3(0);vec2 q=u,d=(sp-u)/32.;float w=1.;for(int i=0;i<32;i++){q+=d;g+=ma
 c*=.9;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);float l=dot(c,vec3(.21,.72,.07));c=mix(vec3(l),c,1.12);c+=mix(vec3(-.01,.005,.03),vec3(.02,.008,-.02),l);c*=1.-.35*dot(u-.5,u-.5);gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}`});comp.addPass(fin);
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)};
 
-/* Modo Batata / Liso (liga/desliga) */
 let batataMode = localStorage.getItem('vila_batata') === '1';
 const batataBtn = $('batataBtn');
 function applyBatataMode(){
   batataBtn.classList.toggle('on', batataMode);
   batataBtn.textContent = batataMode ? 'Modo: Batata' : 'Modo: Normal';
   localStorage.setItem('vila_batata', batataMode ? '1' : '0');
-
   ren.setPixelRatio(batataMode ? 1 : Math.min(devicePixelRatio, 1.35));
-  ren.setSize(innerWidth, innerHeight);
-  comp.setSize(innerWidth, innerHeight);
-
-  ren.shadowMap.enabled = !batataMode;
-  sun.castShadow = !batataMode;
-  fl.castShadow = !batataMode;
-
-  lago.visible = !batataMode;
-  lagoLite.visible = batataMode;
-  grassMesh.visible = !batataMode;
-  fxObjs.forEach(o => o.visible = !batataMode);
-  dm.visible = !batataMode;
-  sc.fog.density = batataMode ? 0.0022 : 0.0045;
-  fl.distance = batataMode ? 12 : 22;
-  dbg('GFX', batataMode ? 'Modo Batata ATIVADO' : 'Modo Normal ATIVADO');
+  ren.setSize(innerWidth, innerHeight); comp.setSize(innerWidth, innerHeight);
+  ren.shadowMap.enabled = !batataMode; sun.castShadow = !batataMode; fl.castShadow = !batataMode;
+  lago.visible = !batataMode; lagoLite.visible = batataMode; grassMesh.visible = !batataMode;
+  fxObjs.forEach(o => o.visible = !batataMode); dm.visible = !batataMode;
+  sc.fog.density = batataMode ? 0.0022 : 0.0045; fl.distance = batataMode ? 12 : 22;
 }
 batataBtn.onclick = ()=>{ batataMode = !batataMode; applyBatataMode(); };
 applyBatataMode();
@@ -1097,7 +1131,7 @@ for(const [id, e] of remotes.entries()){
   const pcEntry = pcs.get(id);
   if(pcEntry){
     const dist = p.distanceTo(e.char.root.position);
-    const vol = dist >= VOICE_MAX_DIST ? 0 : Math.pow(1 - dist / VOICE_MAX_DIST, 1.6);
+    const vol = dist >= VOICE_MAX_DIST ? 0 : Math.pow(1 - dist / VOICE_MAX_DIST, 1.35);
     pcEntry.audio.volume = vol;
     pcEntry.lastVol = vol;
     if(audioUnlocked && pcEntry.audio.paused && pcEntry.audio.srcObject) pcEntry.audio.play().catch(()=>{});
@@ -1113,13 +1147,10 @@ if(currentServer && myPlayerRef){
   if(netTimer >= syncInterval){
     netTimer = 0;
     myPlayerRef.set({
-      nick: myNick,
-      x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
+      nick: myNick, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
       ry: +man.rotation.y.toFixed(2), sp: +sp.toFixed(2),
-      air: air?1:0, crouch: crouch?1:0, dead: dead?1:0,
-      micOn: micOn?1:0,
-      bubble: bubbleActive ? myBubble : '',
-      bubbleUntil: bubbleActive ? myBubbleUntil : 0,
+      air: air?1:0, crouch: crouch?1:0, dead: dead?1:0, micOn: micOn?1:0,
+      bubble: bubbleActive ? myBubble : '', bubbleUntil: bubbleActive ? myBubbleUntil : 0,
       dog: { x:+dog.position.x.toFixed(2), y:+dog.position.y.toFixed(2), z:+dog.position.z.toFixed(2), ry:+dog.rotation.y.toFixed(2), swim:swim?1:0 },
       ts: firebase.database.ServerValue.TIMESTAMP
     }).catch(()=>{});
@@ -1129,9 +1160,8 @@ if(currentServer && myPlayerRef){
 const tg=V(p.x,p.y+1.35-cw*.35,p.z),cp=V(-S(yaw)*C(pit),S(pit),-C(yaw)*C(pit)).multiplyScalar(4.2).add(tg);cp.y=Math.max(cp.y,hgt(cp.x,cp.z)+.3);quake=Math.max(0,quake-dt*.6);cam.position.copy(cp);cam.position.y+=S(t*55)*quake*.3;cam.lookAt(tg);
 sun.target.position.copy(p);sun.position.copy(p).addScaledVector(sunD,60);sky.position.copy(cam.position);sky.material.uniforms.t.value=t;
 wind.value=t;fl.intensity=2.6+ns(t*9,0)*1.6;if(!batataMode)fx.forEach(f=>f(dt));
-if(batataMode){
-  ren.render(sc,cam);
-}else{
+if(batataMode) ren.render(sc,cam);
+else{
   fin.uniforms.vel.value.set(cl((yaw-ly)*.25,-.03,.03),cl((pit-lp)*.25,-.03,.03));ly=yaw;lp=pit;
   cam.updateMatrixWorld();const s=V().copy(cam.position).addScaledVector(sunD,100).project(cam);fin.uniforms.sp.value.set(s.x*.5+.5,s.y*.5+.5);fin.uniforms.ray.value=s.z<1?cl(1.6-Math.hypot(s.x,s.y),0,1):0;
   comp.render();
