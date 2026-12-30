@@ -2,6 +2,8 @@
 <style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#141b2d;font:600 14px system-ui;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}
 div,button,input{position:fixed;box-sizing:border-box}
 #fsBtn{top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:50;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;border:1px solid #fff4;background:#0b101be0;color:#fff;cursor:pointer}
+#batataBtn{top:calc(12px + env(safe-area-inset-top,0px));right:104px;z-index:50;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;border:1px solid #fff4;background:#0b101be0;color:#fff;cursor:pointer}
+#batataBtn.on{background:#1fb855;border-color:#fff8}
 #lobby{inset:0;z-index:30;background:radial-gradient(circle at top,#27314d,#0f1422 72%);display:grid;place-items:center;padding:18px;overflow:auto;touch-action:auto}
 .panel{position:static;width:min(760px,100%);background:#0c111cd9;border:1px solid #fff2;border-radius:16px;padding:18px;box-shadow:0 20px 60px #0009}
 .top{position:static;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:14px}
@@ -16,8 +18,8 @@ div,button,input{position:fixed;box-sizing:border-box}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 #hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden;display:none}#hp div{position:static;height:100%;background:#e8553d}
 #hud{top:calc(34px + env(safe-area-inset-top,0px));left:14px;background:#0007;padding:5px 9px;border-radius:8px;font-size:12px;line-height:1.35;display:none}
-#trocar{top:calc(12px + env(safe-area-inset-top,0px));right:108px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;display:none}
-#logToggle{top:calc(12px + env(safe-area-inset-top,0px));right:204px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;z-index:25;display:none}
+#trocar{top:calc(12px + env(safe-area-inset-top,0px));right:210px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;display:none}
+#logToggle{top:calc(12px + env(safe-area-inset-top,0px));right:306px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;z-index:25;display:none}
 #debugPanel{top:calc(52px + env(safe-area-inset-top,0px));right:12px;width:min(360px,calc(100vw - 24px));max-height:52vh;display:none;flex-direction:column;gap:6px;z-index:35;background:#080d17f0;border:1px solid #fff3;border-radius:12px;padding:10px;touch-action:auto;box-shadow:0 12px 32px #000a}
 #voiceStatus{position:static;font-size:11px;line-height:1.35;color:#9fd3ff;background:#0006;border-radius:8px;padding:6px 8px;white-space:pre-wrap;font-family:ui-monospace,monospace}
 #logActions{position:static;display:flex;gap:6px}
@@ -36,6 +38,7 @@ div,button,input{position:fixed;box-sizing:border-box}
 button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;background:#0005;color:#fff;font:inherit;right:20px;bottom:calc(30px + env(safe-area-inset-bottom,0px));display:none}#ag{right:108px}button.on{background:#e8a33dcc}
 #dmg{inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #c0180a;opacity:0}#fim{inset:0;background:#000b;display:none;place-content:center;text-align:center}#fim button{position:static;width:200px;height:52px;border-radius:12px;margin-top:14px}</style></head><body>
 
+<button id="batataBtn" title="Alternar modo gráfico leve">Modo: Normal</button>
 <button id="fsBtn">Tela cheia</button>
 
 <div id="lobby">
@@ -213,6 +216,8 @@ const lago=new T.Reflector(new T.RingGeometry(.01,lr+1,84,42),{textureWidth:512,
 vertexShader:WH+'uniform mat4 textureMatrix;varying vec4 q;varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;vec3 v=position;v.z+=H(w.xz);q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}',
 fragmentShader:WH+`uniform sampler2D tDiffuse;uniform vec3 s;varying vec4 q;varying vec3 w;void main(){vec2 p=w.xz;float h=H(p),f0=fo;vec3 n=normalize(vec3(h-H(p+vec2(.05,0)),.05,h-H(p+vec2(0,.05))));n.xz+=.04*vec2(sin(p.x*9.+p.y*4.+t*4.),sin(p.y*11.-p.x*3.-t*3.5));n=normalize(n);vec3 v=normalize(cameraPosition-w);float F=.06+.94*pow(1.-max(dot(n,v),0.),4.);vec4 u=q;u.xy+=n.xz*u.w*.12;vec3 c=mix(vec3(.008,.06,.075),texture2DProj(tDiffuse,u).rgb,clamp(F+.25,0.,1.));c+=pow(max(dot(reflect(-v,n),s),0.),220.)*vec3(12,7,3);float d=distance(p,vec2(16,10));float foam=smoothstep(7.3,8.4,d)*smoothstep(.3,1.,sin(d*9.-t*2.+sin(p.x*3.)*2.+sin(p.y*4.)))+f0;c=mix(c,vec3(.75,.8,.85),clamp(foam,0.,.8));gl_FragColor=vec4(c,mix(.68,1.,F));}`}});
 lago.material.transparent=true;lago.rotation.x=-Math.PI/2;lago.position.set(lx,-.35,lz);sc.add(lago);
+const lagoLite=new T.Mesh(new T.RingGeometry(.01,lr+1,36,1),new T.MeshBasicMaterial({color:0x145566,transparent:true,opacity:.78}));
+lagoLite.rotation.x=-Math.PI/2;lagoLite.position.set(lx,-.35,lz);lagoLite.visible=false;sc.add(lagoLite);
 let ri=0;const rip=(x,z,k)=>lago.material.uniforms.r.value[ri++%12].set(x,z,t,k);
 
 function inst(g,m,n,fn){const o=new T.InstancedMesh(g,m,n),d=new T.Object3D;for(let i=0;i<n;i++){let x,z;do{x=(R()-.5)*1100;z=(R()-.5)*1100}while(Math.hypot(x,z)<28);if(i<n/3&&fn.near){const a=R()*7,r=4+R()*40;x=C(a)*r;z=S(a)*r;if(Math.hypot(x-lx,z-lz)<lr+2)x-=30}fn(d,x,z,i);d.updateMatrix();o.setMatrixAt(i,d.matrix)}o.receiveShadow=true;sc.add(o);return o}
@@ -229,7 +234,7 @@ const crown=inst(mg(br),leaf,trees.length,place);crown.castShadow=true;for(let i
 const bl=new T.PlaneGeometry(.035,.55,1,3).translate(0,.275,0),bp=bl.attributes.position;for(let i=0;i<bp.count;i++){const k=bp.getY(i)/.55;bp.setX(i,bp.getX(i)*(1-k*.9));bp.setZ(i,k*k*.2)}bl.computeVertexNormals();
 const tuft=mg([0,1,2,3,4].map(i=>[bl,(R()-.5)*.25,0,(R()-.5)*.25,0,i*1.3,(R()-.5)*.4,1,.6+R()*.6,1]));
 const wind={value:0},gm=new T.MeshStandardMaterial({color:0x7d8c35,side:T.DoubleSide,roughness:.8});gm.onBeforeCompile=h=>{h.uniforms.wt=wind;h.vertexShader='uniform float wt;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(wt*1.8+instanceMatrix[3].x*.7+instanceMatrix[3].z)*position.y*position.y*.35;')};
-const gr=(d,x,z)=>{d.position.set(x,hgt(x,z),z);d.scale.setScalar(.6+R()*.6);d.rotation.y=R()*7};gr.near=1;inst(tuft,gm,6000,gr);
+const gr=(d,x,z)=>{d.position.set(x,hgt(x,z),z);d.scale.setScalar(.6+R()*.6);d.rotation.y=R()*7};gr.near=1;const grassMesh=inst(tuft,gm,6000,gr);
 const rk=new T.IcosahedronGeometry(.6,3),rp=rk.attributes.position;for(let i=0;i<rp.count;i++){const v=V().fromBufferAttribute(rp,i),n=.65+fbm(v.x*3+v.z,v.y*3)*.7;rp.setXYZ(i,v.x*n,v.y*n,v.z*n)}rk.computeVertexNormals();
 inst(rk,mat(0x45413c,0x99928a,2,8,20),380,(d,x,z)=>{d.position.set(x,hgt(x,z),z);d.scale.set(1+R(),R()*.7+.4,1+R());d.rotation.y=R()*7}).castShadow=true;
 
@@ -251,8 +256,10 @@ for(let i=0;i<6;i++){const l=M(new T.CylinderGeometry(.09,.11,1.2,7),wood,C(i*1.
 const fl=new T.PointLight(0xff7a22,3,22,2);fl.position.set(0,1.3,0);fl.castShadow=true;fl.shadow.bias=-.004;sc.add(fl);
 function parts(n,size,color,add,life,rad,up){const g=new T.BufferGeometry,p=new Float32Array(n*3),a=[...Array(n)].map(()=>({t:R()*life}));g.setAttribute('position',new T.BufferAttribute(p,3));const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(1,'#fff0');x.fillStyle=q;x.fillRect(0,0,64,64);
 const m=new T.PointsMaterial({size,map:new T.CanvasTexture(c),color,transparent:true,opacity:add?.8:.18,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending});const o=new T.Points(g,m);o.frustumCulled=false;sc.add(o);
-return dt=>{a.forEach((e,i)=>{e.t+=dt;if(e.t>life||e.x===undefined){e.t%=life;const an=R()*7,r=R()*rad;e.x=C(an)*r;e.z=S(an)*r;e.v=up*(.6+R()*.7)}const k=e.t/life;p.set([e.x*(add?1-k*.7:1+k*3)+S(e.t*5+i)*.1*k,.3+e.v*e.t,e.z*(add?1-k*.7:1+k*3)],i*3)});g.attributes.position.needsUpdate=true}}
+return dt=>{if(!o.visible)return;a.forEach((e,i)=>{e.t+=dt;if(e.t>life||e.x===undefined){e.t%=life;const an=R()*7,r=R()*rad;e.x=C(an)*r;e.z=S(an)*r;e.v=up*(.6+R()*.7)}const k=e.t/life;p.set([e.x*(add?1-k*.7:1+k*3)+S(e.t*5+i)*.1*k,.3+e.v*e.t,e.z*(add?1-k*.7:1+k*3)],i*3)});g.attributes.position.needsUpdate=true}}
+const fxObjs=[];
 const fx=[parts(75,.75,new T.Color(3,.9,.15),1,.8,.45,1.7),parts(40,.35,new T.Color(4,2.2,.5),1,.5,.2,1.8),parts(35,.09,new T.Color(6,2,.3),1,2.5,.4,1.6),parts(35,1.4,0x777070,0,5,.3,1.1)];
+for(let i=sc.children.length-1;i>=0;i--){if(sc.children[i] instanceof T.Points && sc.children[i]!==dm)fxObjs.push(sc.children[i])}
 
 const std=(c,r)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:r});
 const skin=mat(0xb87556,0xd29a7c,2,1,48),dark=std(0x2a1a14,.4),lip=std(0x9a5048,.5),shirt=mat(0x1f5c78,0x2e7896,3,2,90),pants=mat(0x2a2c36,0x44475a,3,3,90);
@@ -851,6 +858,34 @@ vec3 g=vec3(0);vec2 q=u,d=(sp-u)/32.;float w=1.;for(int i=0;i<32;i++){q+=d;g+=ma
 c*=.9;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);float l=dot(c,vec3(.21,.72,.07));c=mix(vec3(l),c,1.12);c+=mix(vec3(-.01,.005,.03),vec3(.02,.008,-.02),l);c*=1.-.35*dot(u-.5,u-.5);gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}`});comp.addPass(fin);
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)};
 
+/* Modo Batata / Liso (liga/desliga) */
+let batataMode = localStorage.getItem('vila_batata') === '1';
+const batataBtn = $('batataBtn');
+function applyBatataMode(){
+  batataBtn.classList.toggle('on', batataMode);
+  batataBtn.textContent = batataMode ? 'Modo: Batata' : 'Modo: Normal';
+  localStorage.setItem('vila_batata', batataMode ? '1' : '0');
+
+  ren.setPixelRatio(batataMode ? 1 : Math.min(devicePixelRatio, 1.35));
+  ren.setSize(innerWidth, innerHeight);
+  comp.setSize(innerWidth, innerHeight);
+
+  ren.shadowMap.enabled = !batataMode;
+  sun.castShadow = !batataMode;
+  fl.castShadow = !batataMode;
+
+  lago.visible = !batataMode;
+  lagoLite.visible = batataMode;
+  grassMesh.visible = !batataMode;
+  fxObjs.forEach(o => o.visible = !batataMode);
+  dm.visible = !batataMode;
+  sc.fog.density = batataMode ? 0.0022 : 0.0045;
+  fl.distance = batataMode ? 12 : 22;
+  dbg('GFX', batataMode ? 'Modo Batata ATIVADO' : 'Modo Normal ATIVADO');
+}
+batataBtn.onclick = ()=>{ batataMode = !batataMode; applyBatataMode(); };
+applyBatataMode();
+
 const P={};const to=(k,v,dt)=>P[k]=T.MathUtils.damp(P[k]||0,v,12,dt);let ly=yaw,lp=pit,last=performance.now(),netTimer=0,uiTimer=0;
 ren.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;const p=man.position;
 let ix=jx+(keys.KeyD||0)-(keys.KeyA||0),iy=jy+(keys.KeyW||0)-(keys.KeyS||0),m=Math.min(Math.hypot(ix,iy),1);if(dead||!currentServer)m=0;
@@ -864,7 +899,7 @@ const feet=wat&&p.y<-.3;
 if(feet){wetH=Math.max(wetH,Math.min(1.6,-.35-p.y+.2));uW.value=1;if(!dead&&sp>.3&&R()<dt*30){const o=R()<.5?.13:-.13;splash(p.x+C(man.rotation.y)*o,p.z-S(man.rotation.y)*o,7,.5+sp*.2)}}else{let shade=false;for(let k=1;k<13;k+=.7){const x=p.x-.62*k,z=p.z+.78*k;if(boxes.some(b=>Math.abs(x-b[0])<b[2]-.3&&Math.abs(z-b[1])<b[3]-.3)&&1+k*.23<4)shade=true}const near=Math.hypot(p.x,p.z)<3.5;uW.value=Math.max(0,uW.value-dt/(near?30:shade?600:120));if(!uW.value)wetH=0}
 if(wasAir&&!air&&feet){const k=cl(-fall/4,.5,1.5);splash(p.x,p.z,300,2.6*k);for(let i=0;i<3;i++)rip(p.x,p.z,2.5-i*.6);quake=.25;wetH=Math.max(wetH,1.3)}
 rt-=dt;if(feet&&rt<0){rip(p.x,p.z,sp>.3?.8:.2);rt=sp>.3?.22:1.2}
-lago.material.uniforms.t.value=t;
+if(!batataMode)lago.material.uniforms.t.value=t;
 
 const ddx=p.x-dog.position.x,ddz=p.z-dog.position.z,dd=Math.hypot(ddx,ddz),ds=dd>2?Math.min(6,(dd-2)*2):0;
 if(ds>.05){dog.rotation.y=Math.atan2(ddx,ddz);dog.position.x+=ddx/dd*ds*dt;dog.position.z+=ddz/dd*ds*dt}
@@ -875,7 +910,7 @@ localDog.dl.forEach((g,i)=>g.rotation.x=swim?(i<2?-.8:.7)+S(t*13+(i%2?Math.PI:0)
 localDog.tail.rotation.z=S(t*11)*.5;localDog.dh.rotation.y=ds>.05?0:S(t*.8)*.4;
 
 uL.value=p.y+wetH;
-drops.forEach((d,i)=>{if(d.l>0){d.l-=dt;d.b-=9*dt;d.x+=d.a*dt;d.y+=d.b*dt;d.z+=d.c*dt;if(d.y<-.36)d.l=0}dp.set([d.x,d.l>0?d.y:-99,d.z],i*3)});dg.attributes.position.needsUpdate=true;
+if(!batataMode){drops.forEach((d,i)=>{if(d.l>0){d.l-=dt;d.b-=9*dt;d.x+=d.a*dt;d.y+=d.b*dt;d.z+=d.c*dt;if(d.y<-.36)d.l=0}dp.set([d.x,d.l>0?d.y:-99,d.z],i*3)});dg.attributes.position.needsUpdate=true}
 const burn=currentServer&&!dead&&Math.hypot(p.x,p.z)<1.25&&p.y<1;if(burn){hp-=22*dt;hurt=1;if(hp<=0){hp=0;dead=.01}}hurt=Math.max(0,hurt-dt*2);
 $('dmg').style.opacity=hurt*(.6+.3*S(t*18));$('hp').firstChild.style.width=hp+'%';
 
@@ -941,8 +976,13 @@ if(currentServer && myPlayerRef){
 
 const tg=V(p.x,p.y+1.35-cw*.35,p.z),cp=V(-S(yaw)*C(pit),S(pit),-C(yaw)*C(pit)).multiplyScalar(4.2).add(tg);cp.y=Math.max(cp.y,hgt(cp.x,cp.z)+.3);quake=Math.max(0,quake-dt*.6);cam.position.copy(cp);cam.position.y+=S(t*55)*quake*.3;cam.lookAt(tg);
 sun.target.position.copy(p);sun.position.copy(p).addScaledVector(sunD,60);sky.position.copy(cam.position);sky.material.uniforms.t.value=t;
-wind.value=t;fl.intensity=2.6+ns(t*9,0)*1.6;fx.forEach(f=>f(dt));
-fin.uniforms.vel.value.set(cl((yaw-ly)*.25,-.03,.03),cl((pit-lp)*.25,-.03,.03));ly=yaw;lp=pit;
-cam.updateMatrixWorld();const s=V().copy(cam.position).addScaledVector(sunD,100).project(cam);fin.uniforms.sp.value.set(s.x*.5+.5,s.y*.5+.5);fin.uniforms.ray.value=s.z<1?cl(1.6-Math.hypot(s.x,s.y),0,1):0;
-comp.render()});
+wind.value=t;fl.intensity=2.6+ns(t*9,0)*1.6;if(!batataMode)fx.forEach(f=>f(dt));
+if(batataMode){
+  ren.render(sc,cam);
+}else{
+  fin.uniforms.vel.value.set(cl((yaw-ly)*.25,-.03,.03),cl((pit-lp)*.25,-.03,.03));ly=yaw;lp=pit;
+  cam.updateMatrixWorld();const s=V().copy(cam.position).addScaledVector(sunD,100).project(cam);fin.uniforms.sp.value.set(s.x*.5+.5,s.y*.5+.5);fin.uniforms.ray.value=s.z<1?cl(1.6-Math.hypot(s.x,s.y),0,1):0;
+  comp.render();
+}
+});
 </script></body></html>
