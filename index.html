@@ -350,7 +350,7 @@ const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}}
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 
-/* WebRTC corrigido: polite glare-handling, recvonly transceiver, limpeza de cands e áudio confiável */
+/* WebRTC corrigido para ouvir outros jogadores (sem mexer em gráficos) */
 const rtcCfg = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -358,9 +358,20 @@ const rtcCfg = {
     { urls: 'stun:stun2.l.google.com:19302' }
   ]
 };
-let micOn = false, localStream = null, currentServer = null;
+let micOn = false, localStream = null, currentServer = null, voiceSessionId = '';
 const pcs = new Map();
 let voiceSignalRef = null;
+let audioUnlocked = false;
+
+function unlockAudioOutputs(){
+  audioUnlocked = true;
+  for(const e of pcs.values()){
+    if(e.audio && e.audio.srcObject){
+      e.audio.muted = false;
+      e.audio.play().catch(()=>{});
+    }
+  }
+}
 
 function setMicUI(){
   $('micBtn').classList.toggle('on', micOn);
@@ -368,7 +379,7 @@ function setMicUI(){
 }
 
 function updateVoiceStatus(){
-  const parts = [`MIC: ${micOn ? 'ON' : 'OFF'} | PEERS: ${pcs.size}`];
+  const parts = [`MIC: ${micOn ? 'ON' : 'OFF'} | PEERS: ${pcs.size} | AUDIO_UNLOCK: ${audioUnlocked ? 'OK' : 'NO'}`];
   for(const [rid, e] of pcs.entries()){
     const pc = e.pc;
     parts.push(`${rid.slice(0,8)}: sig=${pc.signalingState} ice=${pc.iceConnectionState} conn=${pc.connectionState} tr=${e.tracks} vol=${(e.lastVol||0).toFixed(2)}`);
@@ -427,6 +438,7 @@ async function sendOfferTo(remoteId, entry, iceRestart=false){
     if(pc.signalingState !== 'stable' && !iceRestart) return;
     await pc.setLocalDescription(offer);
     await db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}`).update({
+      session: voiceSessionId,
       offer: { type: offer.type, sdp: offer.sdp },
       ts: Date.now()
     });
@@ -452,18 +464,17 @@ async function createPC(remoteId, isCaller, forceNew){
   dbg('RTC', `createPC remote=${remoteId.slice(0,8)} caller=${isCaller}`);
   const pc = new RTCPeerConnection(rtcCfg);
   const audio = document.createElement('audio');
-  audio.autoplay = true; audio.playsInline = true; audio.muted = false; audio.volume = 0;
+  audio.autoplay = true; audio.playsInline = true; audio.muted = false; audio.volume = 1;
   document.body.appendChild(audio);
 
   const polite = myId > remoteId;
   const entry = {
     pc, audio, iceQueue:[], candRefs:[],
-    lastOfferSdp:'', lastAnswerSdp:'', tracks:0, lastVol:0,
+    lastOfferKey:'', lastAnswerKey:'', tracks:0, lastVol:1,
     makingOffer:false, ignoreOffer:false, isSettingRemote:false, polite
   };
   pcs.set(remoteId, entry);
 
-  pc.addTransceiver('audio', { direction: 'recvonly' });
   await attachLocalTracksToPC(pc);
 
   pc.onicegatheringstatechange = ()=>{ dbg('ICE_GATHER', `${remoteId.slice(0,8)} -> ${pc.iceGatheringState}`); updateVoiceStatus(); };
@@ -480,6 +491,7 @@ async function createPC(remoteId, isCaller, forceNew){
     const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
     audio.srcObject = stream;
     audio.muted = false;
+    audio.volume = 1;
     audio.play().then(()=>dbg('AUDIO', `play OK ${remoteId.slice(0,8)}`))
       .catch(err=>dbg('AUDIO_ERR', `${remoteId.slice(0,8)} ${err.message}`));
     updateVoiceStatus();
@@ -490,7 +502,7 @@ async function createPC(remoteId, isCaller, forceNew){
     if(ev.candidate){
       const c = ev.candidate.toJSON();
       dbg('CAND_TX', `${remoteId.slice(0,8)} ${c.type || 'cand'}`);
-      myCandRef.push(c).catch(()=>{});
+      myCandRef.push({ ...c, session: voiceSessionId }).catch(()=>{});
     }
   };
 
@@ -529,42 +541,47 @@ function attachVoiceSignaling(sid){
     if(!entry) return;
     const pc = entry.pc;
 
-    if(val.offer && val.offer.sdp && val.offer.sdp !== entry.lastOfferSdp){
-      const offerCollision = entry.makingOffer || pc.signalingState !== 'stable';
-      entry.ignoreOffer = !entry.polite && offerCollision;
-      if(entry.ignoreOffer){
-        dbg('GLARE_IGN', `<- ${remoteId.slice(0,8)}`);
-        return;
-      }
-
-      entry.lastOfferSdp = val.offer.sdp;
-      dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
-      try{
-        entry.isSettingRemote = true;
-        if(offerCollision){
-          await pc.setLocalDescription({ type: 'rollback' });
+    if(val.offer && val.offer.sdp){
+      const offerKey = `${val.session || ''}::${val.offer.sdp}`;
+      if(offerKey !== entry.lastOfferKey){
+        const offerCollision = entry.makingOffer || pc.signalingState !== 'stable';
+        entry.ignoreOffer = !entry.polite && offerCollision;
+        if(entry.ignoreOffer){
+          dbg('GLARE_IGN', `<- ${remoteId.slice(0,8)}`);
+          return;
         }
-        await pc.setRemoteDescription(new RTCSessionDescription(val.offer));
-        for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
-        entry.iceQueue = [];
-        await attachLocalTracksToPC(pc);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await db.ref(`salas/${sid}/voice/${remoteId}/peers/${myId}`).update({
-          answer: { type: answer.type, sdp: answer.sdp },
-          ts: Date.now()
-        });
-        dbg('ANS_TX', `-> ${remoteId.slice(0,8)}`);
-      }catch(err){
-        dbg('OFFER_RX_ERR', `${remoteId.slice(0,8)} ${err.message}`);
-      }finally{
-        entry.isSettingRemote = false;
+
+        entry.lastOfferKey = offerKey;
+        dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
+        try{
+          entry.isSettingRemote = true;
+          if(offerCollision && pc.signalingState === 'have-local-offer'){
+            await pc.setLocalDescription({ type: 'rollback' }).catch(()=>{});
+          }
+          await pc.setRemoteDescription(new RTCSessionDescription(val.offer));
+          for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+          entry.iceQueue = [];
+          await attachLocalTracksToPC(pc);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await db.ref(`salas/${sid}/voice/${remoteId}/peers/${myId}`).update({
+            session: voiceSessionId,
+            answer: { type: answer.type, sdp: answer.sdp },
+            ts: Date.now()
+          });
+          dbg('ANS_TX', `-> ${remoteId.slice(0,8)}`);
+        }catch(err){
+          dbg('OFFER_RX_ERR', `${remoteId.slice(0,8)} ${err.message}`);
+        }finally{
+          entry.isSettingRemote = false;
+        }
       }
     }
 
-    if(val.answer && val.answer.sdp && val.answer.sdp !== entry.lastAnswerSdp){
-      if(pc.signalingState === 'have-local-offer'){
-        entry.lastAnswerSdp = val.answer.sdp;
+    if(val.answer && val.answer.sdp){
+      const ansKey = `${val.session || ''}::${val.answer.sdp}`;
+      if(ansKey !== entry.lastAnswerKey && pc.signalingState === 'have-local-offer'){
+        entry.lastAnswerKey = ansKey;
         dbg('ANS_RX', `<- ${remoteId.slice(0,8)}`);
         await pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(e=>dbg('ANS_ERR', e.message));
         for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
@@ -597,6 +614,7 @@ function teardownVoice(){
 }
 
 $('micBtn').onclick = async ()=>{
+  unlockAudioOutputs();
   try{
     await ensureLocalAudio();
     micOn = !micOn;
@@ -612,6 +630,7 @@ $('micBtn').onclick = async ()=>{
 };
 
 $('btnForceVoice').onclick = async ()=>{
+  unlockAudioOutputs();
   try{
     await ensureLocalAudio();
     micOn = true;
@@ -675,6 +694,7 @@ db.ref('salas').on('value', snap=>{
 });
 
 $('srvList').onclick = (e)=>{
+  unlockAudioOutputs();
   const joinId = e.target.dataset.join;
   const expId = e.target.dataset.exp;
   if(expId){
@@ -725,6 +745,7 @@ async function enterServer(sid){
   updateChatBtn();
 
   joinedAt = Date.now();
+  voiceSessionId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2,6)}`;
   currentServer = sid;
   dbg('ROOM', `entrou em ${sid}`);
   await db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
@@ -893,7 +914,7 @@ for(const [id, e] of remotes.entries()){
     const vol = dist >= VOICE_MAX_DIST ? 0 : Math.pow(1 - dist / VOICE_MAX_DIST, 1.6);
     pcEntry.audio.volume = vol;
     pcEntry.lastVol = vol;
-    if(pcEntry.audio.paused && pcEntry.audio.srcObject) pcEntry.audio.play().catch(()=>{});
+    if(audioUnlocked && pcEntry.audio.paused && pcEntry.audio.srcObject) pcEntry.audio.play().catch(()=>{});
   }
 }
 
