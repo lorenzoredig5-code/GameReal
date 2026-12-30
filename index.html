@@ -49,7 +49,8 @@ button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;back
         <div id="myNickInfo" style="position:static;font-size:12px;color:#ffd08a"></div>
       </div>
       <div style="position:static;display:flex;gap:8px;padding-right:86px">
-        <button class="btn sec" id="btnNewSrv">+ Novo servidor</button>
+        <button class="btn" id="btnQuickJoin">Entrar rápido</button>
+        <button class="btn sec" id="btnNewSrv">+ Novo server</button>
       </div>
     </div>
     <div class="servers" id="srvList"></div>
@@ -105,7 +106,7 @@ button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;back
 const MAX_PLAYERS = 10;
 const BUBBLE_MS = 5000;
 const VOICE_MAX_DIST = 35;
-const DEFAULT_SERVERS = ['srv-1','srv-2','srv-3','srv-4','srv-5','srv-6'];
+const DEFAULT_SERVERS = ['srv-1'];
 
 const firebaseConfig = {
   apiKey: "AIzaSyArC872DnSB3EBLNpl-Lxajo9rEbS2UlCc",
@@ -176,7 +177,7 @@ function genNick10(){
 }
 const myNick = localStorage.getItem('vila_nick10') || (()=>{const n=genNick10();localStorage.setItem('vila_nick10',n);return n;})();
 const myId = localStorage.getItem('vila_uid') || (()=>{const u='p_'+genNick10()+'_'+Math.random().toString(36).slice(2,6);localStorage.setItem('vila_uid',u);return u;})();
-$('myNickInfo').textContent = `Nick automático: ${myNick} • Máx: ${MAX_PLAYERS} jogadores/servidor`;
+$('myNickInfo').textContent = `Nick automático: ${myNick} • Auto-escala: ${MAX_PLAYERS} jogadores/server`;
 dbg('INIT', `id=${myId.slice(0,12)} nick=${myNick} proto=${location.protocol}`);
 
 const T=THREE,R=Math.random,S=Math.sin,C=Math.cos,cl=T.MathUtils.clamp,V=(x,y,z)=>new T.Vector3(x,y,z);
@@ -357,7 +358,7 @@ const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}}
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 
-/* WebRTC corrigido para ouvir outros jogadores */
+/* WebRTC para ouvir outros jogadores */
 const rtcCfg = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -672,23 +673,40 @@ db.ref('.info/serverTimeOffset').on('value', snap=>{
 });
 const serverNow = ()=>Date.now() + serverTimeOffset;
 
+function srvNum(id){
+  const m = /^srv-(\d+)$/.exec(id);
+  return m ? +m[1] : 999999;
+}
+function getAllServerIds(){
+  const fromDb = Object.keys(lobbyPlayersData || {}).filter(k => /^srv-\d+$/.test(k));
+  return [...new Set([...DEFAULT_SERVERS, ...customServers, ...fromDb])].sort((a,b)=>srvNum(a)-srvNum(b));
+}
+function getActiveCount(raw, now = serverNow()){
+  return Object.entries(raw || {}).filter(([id, p]) => p && id !== myId && (now - (p.ts||0) < 25000)).length;
+}
+function getNextServerId(ids){
+  let maxN = 0;
+  for(const id of ids){ const n = srvNum(id); if(n < 999999 && n > maxN) maxN = n; }
+  return 'srv-' + (maxN + 1);
+}
+
 function renderLobby(){
-  const ids = [...new Set([...DEFAULT_SERVERS, ...customServers])];
+  const ids = getAllServerIds();
   const list = $('srvList');
   list.innerHTML = '';
   const now = serverNow();
   for(const sid of ids){
     const raw = lobbyPlayersData[sid] || {};
-    const active = Object.values(raw).filter(p => p && (now - (p.ts||0) < 25000));
-    const nicks = active.map(p => p.nick || '??????????');
+    const activeEntries = Object.entries(raw).filter(([id, p]) => p && (now - (p.ts||0) < 25000));
+    const nicks = activeEntries.map(([, p]) => p.nick || '??????????');
     const isExp = expandedServers.has(sid);
     const shown = isExp ? nicks : nicks.slice(0,5);
-    const full = active.length >= MAX_PLAYERS && !raw[myId];
+    const full = activeEntries.length >= MAX_PLAYERS && !raw[myId];
 
     const card = document.createElement('div');
     card.className = 'srv';
     card.innerHTML = `
-      <div class="srv-h"><strong>${sid.toUpperCase()}</strong><span>${active.length}/${MAX_PLAYERS}</span></div>
+      <div class="srv-h"><strong>${sid.toUpperCase()}</strong><span>${activeEntries.length}/${MAX_PLAYERS}</span></div>
       <div class="nicks">${shown.length ? shown.map(n=>`<span class="chip">${n}</span>`).join('') : '<span class="chip" style="opacity:.6">Vazio</span>'}</div>
       <div class="srv-a">
         <button class="btn" data-join="${sid}" ${full?'disabled':''}>${full?'Cheio':'Entrar'}</button>
@@ -707,7 +725,70 @@ db.ref('salas').on('value', snap=>{
   renderLobby();
 });
 
-$('srvList').onclick = (e)=>{
+async function claimServerSlot(sid){
+  const ref = db.ref(`salas/${sid}/players/${myId}`);
+  const now = serverNow();
+  const res = await ref.transaction(curr => {
+    if(curr) return curr;
+    return {
+      nick: myNick,
+      x: 3, y: 0, z: 4.5, ry: -2.5, sp: 0,
+      air: 0, crouch: 0, dead: 0, micOn: 0,
+      bubble: '', bubbleUntil: 0,
+      dog: { x: 0, y: 0, z: 0, ry: 0, swim: 0 },
+      ts: now
+    };
+  });
+  if(!res.committed) return false;
+  const snap = await db.ref(`salas/${sid}/players`).once('value').catch(()=>null);
+  const raw = (snap && snap.val()) || {};
+  const activeCount = Object.entries(raw).filter(([, p]) => p && (now - (p.ts||0) < 25000)).length;
+  if(activeCount > MAX_PLAYERS){
+    await ref.remove().catch(()=>{});
+    return false;
+  }
+  return true;
+}
+
+async function pickOrCreateServer(){
+  const snap = await db.ref('salas').once('value').catch(()=>null);
+  if(snap && snap.exists()){
+    const val = snap.val() || {};
+    lobbyPlayersData = {};
+    for(const [sid, sData] of Object.entries(val)){
+      lobbyPlayersData[sid] = (sData && sData.players) || {};
+    }
+  }
+  const now = serverNow();
+  const ids = getAllServerIds();
+  for(const sid of ids){
+    const raw = lobbyPlayersData[sid] || {};
+    const count = Object.entries(raw).filter(([, p]) => p && (now - (p.ts||0) < 25000)).length;
+    if(count < MAX_PLAYERS){
+      if(await claimServerSlot(sid)) return sid;
+    }
+  }
+  const newId = getNextServerId(ids);
+  if(!customServers.includes(newId)){
+    customServers.push(newId);
+    localStorage.setItem('vila_custom_srvs', JSON.stringify(customServers));
+  }
+  await claimServerSlot(newId);
+  return newId;
+}
+
+$('btnQuickJoin').onclick = async ()=>{
+  unlockAudioOutputs();
+  $('btnQuickJoin').disabled = true;
+  try{
+    const sid = await pickOrCreateServer();
+    await enterServer(sid, true);
+  }finally{
+    $('btnQuickJoin').disabled = false;
+  }
+};
+
+$('srvList').onclick = async (e)=>{
   unlockAudioOutputs();
   const joinId = e.target.dataset.join;
   const expId = e.target.dataset.exp;
@@ -717,12 +798,19 @@ $('srvList').onclick = (e)=>{
     renderLobby();
     return;
   }
-  if(joinId) enterServer(joinId);
+  if(joinId){
+    const ok = await claimServerSlot(joinId);
+    if(ok) await enterServer(joinId, true);
+    else {
+      const sid = await pickOrCreateServer();
+      await enterServer(sid, true);
+    }
+  }
 };
 
 $('btnNewSrv').onclick = ()=>{
-  const idx = customServers.length + DEFAULT_SERVERS.length + 1;
-  const sid = 'srv-' + idx;
+  const ids = getAllServerIds();
+  const sid = getNextServerId(ids);
   customServers.push(sid);
   localStorage.setItem('vila_custom_srvs', JSON.stringify(customServers));
   renderLobby();
@@ -756,7 +844,7 @@ function cleanupOldVoiceInBackground(sid){
   }).catch(()=>{});
 }
 
-async function enterServer(sid){
+async function enterServer(sid, alreadyClaimed=false){
   if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
   if(serverPlayersRef) serverPlayersRef.off();
   if(serverChatRef) serverChatRef.off();
@@ -791,6 +879,9 @@ async function enterServer(sid){
   db.ref(`salas/${sid}/voice/${myId}`).onDisconnect().remove();
   attachVoiceSignaling(sid);
 
+  if(!alreadyClaimed){
+    await claimServerSlot(sid);
+  }
   myPlayerRef.set({
     nick: myNick,
     x: +man.position.x.toFixed(2), y: +man.position.y.toFixed(2), z: +man.position.z.toFixed(2),
