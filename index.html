@@ -159,7 +159,7 @@ joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);mv(e)};joy.onpo
 const cv=ren.domElement;cv.onpointerdown=e=>{cid=e.pointerId;px=e.clientX;py=e.clientY;cv.setPointerCapture(cid);if(sawEq)sawOn=1};cv.onpointermove=e=>{if(e.pointerId!==cid)return;yaw-=(e.clientX-px)*.006;pit=cl(pit+(e.clientY-py)*.004,-.05,1.1);px=e.clientX;py=e.clientY};cv.onpointerup=cv.onpointercancel=()=>{cid=null;sawOn=0};
 const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className=''}},duck=()=>{crouch^=1;$('ag').className=crouch?'on':''};$('pu').onpointerdown=jump;$('ag').onpointerdown=duck;
 $('fs').onclick=()=>{const d=document,el=d.documentElement;if(!d.fullscreenElement&&!d.webkitFullscreenElement)(el.requestFullscreen||el.webkitRequestFullscreen)?.call(el);else(d.exitFullscreen||d.webkitExitFullscreen)?.call(d)};
-function syncGear(){$('sawBtn').className=sawEq?'eq':'';$('gunBtn').className=gunEq?'eq':'';sawObj.visible=!!sawEq;gunRig.visible=!!gunEq;$('aim').style.display=gunEq?'block':'none';$('fireBtn').style.display=gunEq?'block':'none';man.visible=!gunEq;if(!sawEq)sawOn=0;if(!gunEq)firing=0;sawAudio(sawEq,sawOn)}
+function syncGear(){$('sawBtn').className=sawEq?'eq':'';$('gunBtn').className=gunEq?'eq':'';sawObj.visible=!!sawEq;gunRig.visible=!!gunEq;$('aim').style.display=gunEq?'block':'none';$('fireBtn').style.display=gunEq?'block':'none';man.visible=!gunEq;if(!sawEq)sawOn=0;if(!gunEq){firing=0;pit=cl(pit,-.05,1.1)}sawAudio(sawEq,sawOn)}
 $('sawBtn').onclick=()=>{sawEq^=1;if(sawEq)gunEq=0;syncGear()};
 $('gunBtn').onclick=()=>{gunEq^=1;if(gunEq)sawEq=0;syncGear()};
 const fb=$('fireBtn');fb.onpointerdown=e=>{e.stopPropagation();if(gunEq)firing=1};fb.onpointerup=fb.onpointercancel=()=>firing=0;
@@ -210,7 +210,7 @@ ren.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;t+=dt
 let ix=jx+(keys.KeyD||0)-(keys.KeyA||0),iy=jy+(keys.KeyW||0)-(keys.KeyS||0),m=Math.min(Math.hypot(ix,iy),1);if(dead)m=0;
 const wat=Math.hypot(p.x-lx,p.z-lz)<lr+1&&hgt(p.x,p.z)<-.35;
 sp=T.MathUtils.damp(sp,m*(crouch?1.6:5.5)*(wat?.6:1),9,dt);
-if(m>.05){const mx=S(yaw)*iy-C(yaw)*ix,mz=C(yaw)*iy+S(yaw)*ix,h=Math.atan2(mx,mz);man.rotation.y+=Math.atan2(S(h-man.rotation.y),C(h-man.rotation.y))*Math.min(1,dt*12)}
+if(m>.05){const mx=gunEq?-S(yaw)*iy+C(yaw)*ix:S(yaw)*iy-C(yaw)*ix,mz=gunEq?-C(yaw)*iy-S(yaw)*ix:C(yaw)*iy+S(yaw)*ix,h=Math.atan2(mx,mz);man.rotation.y+=Math.atan2(S(h-man.rotation.y),C(h-man.rotation.y))*Math.min(1,dt*12)}
 if(!dead){p.x=cl(p.x+S(man.rotation.y)*sp*dt,-590,590);p.z=cl(p.z+C(man.rotation.y)*sp*dt,-590,590)}
 boxes.forEach(([x,z,w,d])=>{const a=p.x-x,b=p.z-z;if(Math.abs(a)<w&&Math.abs(b)<d){if(w-Math.abs(a)<d-Math.abs(b))p.x=x+Math.sign(a)*w;else p.z=z+Math.sign(b)*d}});
 const wasAir=air,fall=vy,gy=hgt(p.x,p.z);vy-=12*dt;p.y+=vy*dt;if(p.y<=gy||(!air&&p.y-gy<.4)){p.y=gy;vy=0;air=0}
@@ -277,7 +277,7 @@ arm.forEach(({s,a,e},i)=>{const q=ph+i*Math.PI;a.rotation.set(S(q)*(.4+run*.55)*
 if(dead){dead=Math.min(dead+dt,1.4);const k=cl(dead/1.1,0,1);man.rotation.x=-1.52*k*k;p.y=gy+.16*k;arm.forEach(({s,a})=>a.rotation.z=s*k*1.1);if(dead>=1.4)$('fim').style.display='grid'}else man.rotation.x=0;
 /* câmera */
 const tg=V(p.x,p.y+1.35-cw*.35,p.z);quake=Math.max(0,quake-dt*.6);
-if(gunEq){cam.position.set(p.x,p.y+1.62-cw*.45,p.z);cam.position.y+=S(t*55)*quake*.3;cam.rotation.order='YXZ';cam.rotation.set(pit,yaw,0);gunRig.position.copy(cam.position);gunRig.rotation.copy(cam.rotation);gunRig.userData.gunBody.position.z=-.52+recoil*.09;gunRig.userData.gunBody.rotation.x=recoil*.14}
+if(gunEq){cam.position.set(p.x,p.y+1.62-cw*.45,p.z);cam.position.y+=S(t*55)*quake*.3;cam.rotation.order='YXZ';cam.rotation.set(-pit,yaw,0);gunRig.position.copy(cam.position);gunRig.rotation.copy(cam.rotation);gunRig.userData.gunBody.position.z=-.52+recoil*.09;gunRig.userData.gunBody.rotation.x=recoil*.14}
 else{const cp=V(-S(yaw)*C(pit),S(pit),-C(yaw)*C(pit)).multiplyScalar(4.2).add(tg);cp.y=Math.max(cp.y,hgt(cp.x,cp.z)+.3);cam.position.copy(cp);cam.position.y+=S(t*55)*quake*.3;cam.lookAt(tg)}
 sun.target.position.copy(p);sun.position.copy(p).addScaledVector(sunD,60);sky.position.copy(cam.position);sky.material.uniforms.t.value=t;
 wind.value=t;fl.intensity=2.6+ns(t*9,0)*1.6;fx.forEach(f=>f(dt));
