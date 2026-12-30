@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ventilador Call — Voz e Vídeo</title>
+  <title>Ventilador Call — Voz e Vídeo em Grupo</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -28,7 +28,7 @@
     }
     .card {
       width: 100%;
-      max-width: 420px;
+      max-width: 440px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 20px;
@@ -46,14 +46,14 @@
       background: rgba(0,0,0,0.25);
       color: var(--text);
       font-size: 1rem;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     button {
       width: 100%;
-      padding: 13px;
+      padding: 12px;
       border: 0;
       border-radius: 12px;
-      font-size: 0.98rem;
+      font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
       color: #fff;
@@ -67,10 +67,10 @@
       background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
-      margin-top: 10px;
     }
     .stack { display: flex; flex-direction: column; gap: 10px; }
-    .row { display: flex; gap: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > button { flex: 1 1 110px; }
     .topbar {
       display: flex;
       justify-content: space-between;
@@ -88,49 +88,103 @@
       font-weight: 600;
     }
     .hidden { display: none; }
-    .status {
-      margin-top: 12px;
-      font-size: 0.9rem;
-      color: var(--muted);
-      min-height: 20px;
-      word-break: break-word;
+    .status { margin-top: 12px; font-size: 0.9rem; color: var(--muted); min-height: 20px; word-break: break-word; }
+    .call-box { text-align: center; padding: 6px 0; }
+    .caller-num { font-size: 1.45rem; font-weight: 700; margin: 6px 0 8px; }
+    .invite-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+
+    /* GRADE DE QUADRADINHOS */
+    .tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0 14px;
     }
-    .mute-note {
-      margin: 0 0 12px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: rgba(217,119,6,0.16);
-      color: #fcd34d;
-      font-size: 0.88rem;
+    .tile {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      border-radius: 14px;
+      background: #070b12;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tile video { width: 100%; height: 100%; object-fit: cover; }
+    .tile.self video { transform: scaleX(-1); }
+    .tile-tag {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      background: rgba(0,0,0,0.68);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.76rem;
       font-weight: 600;
     }
-    .call-box { text-align: center; padding: 8px 0; }
-    .caller-num { font-size: 1.55rem; font-weight: 700; margin: 6px 0 14px; }
-
-    .video-stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 3 / 4;
-      background: #05070c;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      margin-bottom: 14px;
-    }
-    .video-stage video { width: 100%; height: 100%; object-fit: cover; }
-    .local-pip {
+    .tile-slot {
       position: absolute;
-      right: 10px;
-      bottom: 10px;
-      width: 96px;
-      aspect-ratio: 3 / 4;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 2px solid rgba(255,255,255,0.22);
-      background: #0b0f17;
+      right: 8px;
+      top: 8px;
+      background: rgba(59,130,246,0.28);
+      color: #bfdbfe;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
     }
-    .local-pip video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .tile-muted {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      background: rgba(217,119,6,0.88);
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
 
+    /* PAINEL ADICIONAR PESSOA */
+    .add-panel {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    /* QUARADINHO FLUTUANTE (INDICADOR DE CHAMADA ATIVA) */
+    .pip-pill {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 118px;
+      height: 86px;
+      border-radius: 16px;
+      background: #101827;
+      border: 2px solid var(--green);
+      box-shadow: 0 14px 34px rgba(0,0,0,0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      z-index: 50;
+      cursor: pointer;
+    }
+    .pip-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--green);
+    }
+    .pip-title { font-size: 0.78rem; font-weight: 700; }
+    .pip-count { font-size: 0.72rem; color: var(--muted); }
+
+    /* SLIDE TO ANSWER / DECLINE */
     .slide-track {
       position: relative;
       height: 68px;
@@ -221,6 +275,7 @@
     <div class="call-box">
       <div id="incomingTypeLabel" style="color:var(--muted);">Chamada recebida</div>
       <div id="incomingNumber" class="caller-num">---</div>
+      <div id="incomingExtra" class="invite-sub"></div>
       <div id="slideTrack" class="slide-track">
         <div class="slide-side slide-accept">VERDE</div>
         <div id="slideKnob" class="slide-knob">↔</div>
@@ -232,7 +287,7 @@
 
   <div id="outgoingScreen" class="card hidden">
     <div class="call-box">
-      <div id="outgoingTypeLabel" style="color:var(--muted);">Chamando...</div>
+      <div style="color:var(--muted);">Chamando...</div>
       <div id="outgoingNumber" class="caller-num">---</div>
       <button id="cancelOutBtn" class="red">Cancelar</button>
     </div>
@@ -240,30 +295,49 @@
 
   <div id="activeCallScreen" class="card hidden">
     <div class="call-box">
-      <div id="activeTypeLabel" style="color:var(--muted);">Em chamada com</div>
-      <div id="activeNumber" class="caller-num">---</div>
-      <div id="videoStage" class="video-stage hidden">
-        <video id="remoteVideo" autoplay playsinline></video>
-        <div class="local-pip">
-          <video id="localVideo" autoplay muted playsinline></video>
-        </div>
+      <div class="topbar" style="margin-bottom:10px;padding-bottom:8px;">
+        <div style="font-size:0.85rem;color:var(--muted);">Sala: <span id="roomLabel">---</span></div>
+        <button id="minimizeBtn" class="ghost" style="width:auto;padding:6px 10px;font-size:0.8rem;">Minimizar</button>
       </div>
-      <div id="remoteMuteBanner" class="mute-note hidden">A outra pessoa silenciou o microfone</div>
+
+      <div id="addPersonPanel" class="add-panel hidden">
+        <label for="invitePhone">Número para adicionar na chamada</label>
+        <input id="invitePhone" type="tel" placeholder="Ex: 96977777777" />
+        <div class="row">
+          <button id="sendInviteBtn" class="blue">Convidar</button>
+          <button id="closeInviteBtn" class="ghost">Fechar</button>
+        </div>
+        <div id="inviteStatus" class="status" style="margin-top:6px;"></div>
+      </div>
+
+      <div id="tilesGrid" class="tiles-grid"></div>
+
       <div class="row">
+        <button id="addPersonBtn" class="blue">+ Adicionar pessoa</button>
         <button id="muteBtn" class="amber">Silenciar</button>
         <button id="hangupBtn" class="red">Desligar</button>
       </div>
     </div>
   </div>
 
-  <audio id="remoteAudio" autoplay playsinline></audio>
+  <div id="floatingCallTile" class="pip-pill hidden" title="Toque para voltar à chamada">
+    <div class="pip-dot"></div>
+    <div class="pip-title">Em chamada</div>
+    <div id="pipCountText" class="pip-count">1 pessoa</div>
+  </div>
+
+  <div id="audioContainer"></div>
 
   <script type="module">
+    // >>> COLE SEU VALOR AQUI (VAPID key pública) <<<
+    const VAPID_PUBLIC_KEY = "COLE_SUA_VAPID_KEY_AQUI";
+
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
     import {
       getDatabase, ref, set, get, push, onValue, onChildAdded, update, remove
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyArC872DnSB3EBLNpl-Lxajo9rEbS2UlCc",
@@ -301,70 +375,146 @@
     const dialerStatus = document.getElementById("dialerStatus");
     const incomingTypeLabel = document.getElementById("incomingTypeLabel");
     const incomingNumber = document.getElementById("incomingNumber");
+    const incomingExtra = document.getElementById("incomingExtra");
     const slideTrack = document.getElementById("slideTrack");
     const slideKnob = document.getElementById("slideKnob");
-    const outgoingTypeLabel = document.getElementById("outgoingTypeLabel");
     const outgoingNumber = document.getElementById("outgoingNumber");
     const cancelOutBtn = document.getElementById("cancelOutBtn");
-    const activeTypeLabel = document.getElementById("activeTypeLabel");
-    const activeNumber = document.getElementById("activeNumber");
-    const videoStage = document.getElementById("videoStage");
-    const remoteVideo = document.getElementById("remoteVideo");
-    const localVideo = document.getElementById("localVideo");
-    const remoteMuteBanner = document.getElementById("remoteMuteBanner");
+    const roomLabel = document.getElementById("roomLabel");
+    const minimizeBtn = document.getElementById("minimizeBtn");
+    const addPersonBtn = document.getElementById("addPersonBtn");
+    const addPersonPanel = document.getElementById("addPersonPanel");
+    const invitePhone = document.getElementById("invitePhone");
+    const sendInviteBtn = document.getElementById("sendInviteBtn");
+    const closeInviteBtn = document.getElementById("closeInviteBtn");
+    const inviteStatus = document.getElementById("inviteStatus");
+    const tilesGrid = document.getElementById("tilesGrid");
     const muteBtn = document.getElementById("muteBtn");
     const hangupBtn = document.getElementById("hangupBtn");
-    const remoteAudio = document.getElementById("remoteAudio");
+    const floatingCallTile = document.getElementById("floatingCallTile");
+    const pipCountText = document.getElementById("pipCountText");
+    const audioContainer = document.getElementById("audioContainer");
 
     let currentUser = null;
-    let currentRole = null;
-    let currentCallId = null;
+    let currentRoomId = null;
     let currentCallType = "audio";
-    let pc = null;
     let localStream = null;
-    let unsubCall = null;
-    let unsubCandidates = null;
-    let incomingCallData = null;
-    let pendingCandidates = [];
     let isMuted = false;
-    let ringCtx = null;
-    let ringInterval = null;
+    let isMinimized = false;
+    let incomingInvite = null;
 
-    function playMeetChime() {
+    let roomOrder = [];
+    let participantsData = {};
+    let peers = {};
+    let unsubRoom = null;
+    let unsubSignals = null;
+    let unsubOutgoing = null;
+
+    // Toque evoluído (estilo Meet + vibração opcional)
+    let ringCtx = null;
+    let ringTimeout = null;
+    let ringStopped = true;
+
+    function playToneLayer(freq, startTime, duration, peakGain = 0.055, type = "sine") {
+      const osc = ringCtx.createOscillator();
+      const filter = ringCtx.createBiquadFilter();
+      const gain = ringCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2400, startTime);
+
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ringCtx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.03);
+    }
+
+    function playRingBurst(burstIndex = 0) {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         if (!ringCtx) ringCtx = new AudioCtx();
         if (ringCtx.state === "suspended") ringCtx.resume();
+
         const now = ringCtx.currentTime;
-        [523.25, 659.25, 783.99, 659.25].forEach((freq, idx) => {
-          const osc = ringCtx.createOscillator();
-          const gain = ringCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
-          gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.16 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.24);
-          osc.connect(gain);
-          gain.connect(ringCtx.destination);
-          osc.start(now + idx * 0.16);
-          osc.stop(now + idx * 0.16 + 0.26);
+        const baseNotes = burstIndex === 0
+          ? [523.25, 659.25, 783.99, 987.77]
+          : [587.33, 783.99, 880.00, 1046.50];
+
+        baseNotes.forEach((freq, i) => {
+          const offset = i * 0.075;
+          playToneLayer(freq, now + offset, 0.42, 0.055, "sine");
+          playToneLayer(freq * 0.5, now + offset, 0.45, 0.02, "triangle");
         });
+
+        if (navigator.vibrate) {
+          navigator.vibrate(burstIndex === 0 ? [180, 90, 180] : [220]);
+        }
       } catch (_) {}
     }
 
     function startRingtone() {
       stopRingtone();
-      playMeetChime();
-      ringInterval = setInterval(playMeetChime, 2100);
+      ringStopped = false;
+
+      const cycle = () => {
+        if (ringStopped) return;
+        playRingBurst(0);
+
+        ringTimeout = setTimeout(() => {
+          if (ringStopped) return;
+          playRingBurst(1);
+
+          ringTimeout = setTimeout(() => {
+            if (ringStopped) return;
+            cycle();
+          }, 2600);
+        }, 950);
+      };
+
+      cycle();
     }
 
     function stopRingtone() {
-      if (ringInterval) { clearInterval(ringInterval); ringInterval = null; }
+      ringStopped = true;
+      if (ringTimeout) {
+        clearTimeout(ringTimeout);
+        ringTimeout = null;
+      }
+      if (navigator.vibrate) {
+        try { navigator.vibrate(0); } catch (_) {}
+      }
     }
 
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
     const normalizePhone = (raw) => (raw || "").replace(/\D/g, "");
+
+    function showScreen(name) {
+      Object.values(screens).forEach(el => el.classList.add("hidden"));
+      screens[name].classList.remove("hidden");
+      isMinimized = (name !== "active" && Boolean(currentRoomId));
+      floatingCallTile.classList.toggle("hidden", !isMinimized);
+    }
+
+    minimizeBtn.addEventListener("click", () => {
+      if (!currentRoomId) return;
+      showScreen("dialer");
+    });
+
+    floatingCallTile.addEventListener("click", () => {
+      if (!currentRoomId) return;
+      showScreen("active");
+      renderTiles();
+    });
 
     async function hashPassword(pass, salt) {
       const data = new TextEncoder().encode(`${salt}:${pass}`);
@@ -372,17 +522,34 @@
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function showScreen(name) {
-      Object.values(screens).forEach(el => el.classList.add("hidden"));
-      screens[name].classList.remove("hidden");
-    }
+    function saveSession(phone, passHash) { localStorage.setItem(SESSION_KEY, JSON.stringify({ phone, passHash })); }
+    function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
 
-    function saveSession(phone, passHash) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ phone, passHash }));
-    }
+    async function registerPushToken(phone) {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) return null;
+      if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes("COLE_SUA_VAPID_KEY")) return null;
 
-    function loadSession() {
-      try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") return null;
+
+      try {
+        const swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+        const messaging = getMessaging(app);
+        const token = await getToken(messaging, {
+          vapidKey: VAPID_PUBLIC_KEY,
+          serviceWorkerRegistration: swReg
+        });
+
+        if (token && phone) {
+          await update(ref(db, `users/${phone}`), {
+            fcmToken: token,
+            fcmUpdatedAt: Date.now()
+          });
+        }
+        return token;
+      } catch (_) {
+        return null;
+      }
     }
 
     async function enterAccount(phone, passHash) {
@@ -390,7 +557,8 @@
       myNumberBadge.textContent = phone;
       showScreen("dialer");
       await set(ref(db, `users/${phone}/online`), true);
-      listenForIncomingCalls(phone);
+      await registerPushToken(phone);
+      listenForInvites(phone);
     }
 
     authSubmit.addEventListener("click", async () => {
@@ -409,9 +577,7 @@
           authStatus.textContent = "Senha incorreta para este número.";
           return;
         }
-        if (!snap.exists()) {
-          await set(userRef, { phone, passHash, createdAt: Date.now(), online: true });
-        }
+        if (!snap.exists()) await set(userRef, { phone, passHash, createdAt: Date.now(), online: true });
         saveSession(phone, passHash);
         await enterAccount(phone, passHash);
       } catch (err) {
@@ -423,41 +589,57 @@
       if (!("Notification" in window)) return;
       const perm = await Notification.requestPermission();
       notifBtn.textContent = perm === "granted" ? "Notificações ativas" : "Permissão negada";
+      if (perm === "granted" && currentUser) {
+        await registerPushToken(currentUser);
+      }
     });
 
-    function showBrowserNotification(fromNumber, callType) {
+    function showBrowserNotification(firstInviter, totalCount, callType) {
       if (!("Notification" in window) || Notification.permission !== "granted") return;
-      const tipo = callType === "video" ? "chamada de vídeo" : "chamada de voz";
-      const n = new Notification("Chamada recebida", {
-        body: `${fromNumber} está te ligando (${tipo}).`,
+      const extra = totalCount > 1 ? ` e mais ${totalCount - 1} pessoa(s)` : "";
+      const tipo = callType === "video" ? "vídeo" : "voz";
+      const n = new Notification("Convite de chamada", {
+        body: `${firstInviter}${extra} te convidando para chamada de ${tipo}.`,
         tag: "incoming-call",
         renotify: true
       });
       n.onclick = () => { window.focus(); n.close(); };
     }
 
-    function listenForIncomingCalls(myPhone) {
+    function listenForInvites(myPhone) {
       const inboxRef = ref(db, `inbox/${myPhone}`);
       onChildAdded(inboxRef, async (snap) => {
-        const item = snap.val();
-        if (!item?.callId) return;
+        const inv = snap.val();
+        if (!inv?.roomId) return;
         try { await remove(snap.ref); } catch (_) {}
+        if (Date.now() - (inv.createdAt || 0) > 120000) return;
+        if (currentRoomId === inv.roomId) return;
 
-        const callSnap = await get(ref(db, `calls/${item.callId}`));
-        if (!callSnap.exists()) return;
-        const call = callSnap.val();
-        const isFresh = Date.now() - (call.createdAt || 0) < 120000;
-        if (call.status !== "ringing" || !isFresh || currentCallId) return;
+        const roomSnap = await get(ref(db, `rooms/${inv.roomId}`));
+        const room = roomSnap.val() || {};
+        const activeList = Object.keys(room.participants || {});
+        const firstInviter = room.firstInviter || inv.from;
+        const total = Math.max(activeList.length, 1);
 
-        const callType = call.callType === "video" ? "video" : "audio";
-        incomingCallData = { callId: item.callId, from: call.from, callType };
-        incomingNumber.textContent = call.from;
-        incomingTypeLabel.textContent = callType === "video" ? "Chamada de vídeo recebida" : "Chamada recebida";
+        incomingInvite = {
+          roomId: inv.roomId,
+          firstInviter,
+          total,
+          callType: inv.callType === "video" ? "video" : "audio"
+        };
+
+        incomingTypeLabel.textContent = incomingInvite.callType === "video"
+          ? "Convite de chamada de vídeo"
+          : "Convite de chamada de voz";
+        incomingNumber.textContent = firstInviter;
+        incomingExtra.textContent = total > 1
+          ? `e mais ${total - 1} pessoa(s) estão te convidando para essa chamada.`
+          : "está te convidando para essa chamada.";
+
         resetKnob();
-        showBrowserNotification(call.from, callType);
+        showBrowserNotification(firstInviter, total, incomingInvite.callType);
         showScreen("incoming");
         startRingtone();
-        watchCallState(item.callId, call.from, "callee");
       });
     }
 
@@ -467,58 +649,196 @@
         ? { audio: true, video: { facingMode: "user" } }
         : { audio: true, video: false };
       localStream = await navigator.mediaDevices.getUserMedia(constraints);
-      if (callType === "video") localVideo.srcObject = localStream;
       return localStream;
     }
 
-    async function flushPendingCandidates() {
-      if (!pc || !pc.remoteDescription) return;
-      while (pendingCandidates.length) {
-        const c = pendingCandidates.shift();
-        try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
-      }
+    function renderTiles() {
+      const activePhones = roomOrder.filter((p) => Boolean(participantsData[p]));
+      pipCountText.textContent = `${activePhones.length} pessoa(s)`;
+      tilesGrid.innerHTML = "";
+
+      activePhones.forEach((phone, idx) => {
+        const info = participantsData[phone] || {};
+        const isSelf = phone === currentUser;
+        const tile = document.createElement("div");
+        tile.className = `tile ${isSelf ? "self" : ""}`;
+
+        const slot = document.createElement("div");
+        slot.className = "tile-slot";
+        slot.textContent = `#${idx + 1}`;
+        tile.appendChild(slot);
+
+        if (info.muted) {
+          const m = document.createElement("div");
+          m.className = "tile-muted";
+          m.textContent = "Mudo";
+          tile.appendChild(m);
+        }
+
+        if (currentCallType === "video") {
+          const vid = document.createElement("video");
+          vid.autoplay = true;
+          vid.playsInline = true;
+          vid.muted = isSelf;
+          if (isSelf && localStream) {
+            vid.srcObject = localStream;
+          } else if (peers[phone]?.stream) {
+            vid.srcObject = peers[phone].stream;
+          }
+          tile.appendChild(vid);
+        }
+
+        const tag = document.createElement("div");
+        tag.className = "tile-tag";
+        tag.textContent = isSelf ? `${phone} (você)` : phone;
+        tile.appendChild(tag);
+
+        tilesGrid.appendChild(tile);
+      });
     }
 
-    function createPeerConnection(callId, role, callType) {
-      pendingCandidates = [];
-      pc = new RTCPeerConnection(rtcConfig);
-      if (localStream) localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+    function ensureAudioElement(peerPhone, stream) {
+      let audioEl = document.getElementById(`audio_${peerPhone}`);
+      if (!audioEl) {
+        audioEl = document.createElement("audio");
+        audioEl.id = `audio_${peerPhone}`;
+        audioEl.autoplay = true;
+        audioEl.playsInline = true;
+        audioContainer.appendChild(audioEl);
+      }
+      audioEl.srcObject = stream;
+    }
+
+    function removeAudioElement(peerPhone) {
+      const el = document.getElementById(`audio_${peerPhone}`);
+      if (el) el.remove();
+    }
+
+    function closePeer(peerPhone) {
+      const p = peers[peerPhone];
+      if (!p) return;
+      if (p.unsubCand) p.unsubCand();
+      if (p.pc) p.pc.close();
+      delete peers[peerPhone];
+      removeAudioElement(peerPhone);
+    }
+
+    async function createOrConnectPeer(roomId, peerPhone, shouldCreateOffer) {
+      if (peerPhone === currentUser || peers[peerPhone]) return;
+      const pc = new RTCPeerConnection(rtcConfig);
+      const entry = { pc, pending: [], unsubCand: null, stream: null };
+      peers[peerPhone] = entry;
+
+      if (localStream) {
+        localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+      }
+
       pc.ontrack = (event) => {
         const stream = event.streams[0];
-        remoteAudio.srcObject = stream;
-        if (callType === "video") remoteVideo.srcObject = stream;
+        entry.stream = stream;
+        ensureAudioElement(peerPhone, stream);
+        renderTiles();
       };
-      const candRef = ref(db, `calls/${callId}/candidates/${role}`);
+
+      const myCandRef = ref(db, `rooms/${roomId}/signals/${currentUser}/${peerPhone}/candidates`);
       pc.onicecandidate = (event) => {
-        if (event.candidate) push(candRef, event.candidate.toJSON());
+        if (event.candidate) push(myCandRef, event.candidate.toJSON());
       };
-      const otherRole = role === "caller" ? "callee" : "caller";
-      unsubCandidates = onChildAdded(ref(db, `calls/${callId}/candidates/${otherRole}`), async (snap) => {
+
+      const theirCandRef = ref(db, `rooms/${roomId}/signals/${peerPhone}/${currentUser}/candidates`);
+      entry.unsubCand = onChildAdded(theirCandRef, async (snap) => {
         const c = snap.val();
-        if (!c || !pc) return;
+        if (!c) return;
         if (pc.remoteDescription) {
           try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
         } else {
-          pendingCandidates.push(c);
+          entry.pending.push(c);
+        }
+      });
+
+      if (shouldCreateOffer) {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await set(ref(db, `rooms/${roomId}/signals/${currentUser}/${peerPhone}/offer`), {
+          type: offer.type,
+          sdp: offer.sdp
+        });
+      }
+    }
+
+    function listenRoomSignals(roomId) {
+      if (unsubSignals) unsubSignals();
+      const inboxSigRef = ref(db, `rooms/${roomId}/signals`);
+      unsubSignals = onValue(inboxSigRef, async (snap) => {
+        const all = snap.val() || {};
+        for (const [fromPhone, targets] of Object.entries(all)) {
+          if (fromPhone === currentUser) continue;
+          const sig = targets?.[currentUser];
+          if (!sig) continue;
+
+          if (sig.offer) {
+            if (!peers[fromPhone]) await createOrConnectPeer(roomId, fromPhone, false);
+            const entry = peers[fromPhone];
+            if (!entry.pc.currentRemoteDescription) {
+              await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.offer));
+              while (entry.pending.length) {
+                const c = entry.pending.shift();
+                try { await entry.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+              }
+              const answer = await entry.pc.createAnswer();
+              await entry.pc.setLocalDescription(answer);
+              await set(ref(db, `rooms/${roomId}/signals/${currentUser}/${fromPhone}/answer`), {
+                type: answer.type,
+                sdp: answer.sdp
+              });
+            }
+          }
+
+          if (sig.answer && peers[fromPhone] && !peers[fromPhone].pc.currentRemoteDescription) {
+            const entry = peers[fromPhone];
+            await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.answer));
+            while (entry.pending.length) {
+              const c = entry.pending.shift();
+              try { await entry.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+            }
+          }
         }
       });
     }
 
-    function setMuteUI(muted) {
-      isMuted = muted;
-      muteBtn.textContent = muted ? "Ativar som" : "Silenciar";
-      muteBtn.className = muted ? "ghost" : "amber";
+    function attachRoomListeners(roomId) {
+      if (unsubRoom) unsubRoom();
+      const roomRef = ref(db, `rooms/${roomId}`);
+      unsubRoom = onValue(roomRef, async (snap) => {
+        const room = snap.val();
+        if (!room) return;
+
+        const baseOrder = Array.isArray(room.order) ? room.order : [];
+        const parts = room.participants || {};
+        participantsData = parts;
+
+        const merged = [...baseOrder];
+        Object.keys(parts).forEach((p) => { if (!merged.includes(p)) merged.push(p); });
+        roomOrder = merged;
+
+        Object.keys(peers).forEach((peerPhone) => {
+          if (!parts[peerPhone]) closePeer(peerPhone);
+        });
+
+        for (const peerPhone of Object.keys(parts)) {
+          if (peerPhone !== currentUser && !peers[peerPhone]) {
+            const shouldOffer = currentUser < peerPhone;
+            await createOrConnectPeer(roomId, peerPhone, shouldOffer);
+          }
+        }
+
+        renderTiles();
+      });
+
+      listenRoomSignals(roomId);
     }
 
-    muteBtn.addEventListener("click", async () => {
-      if (!currentCallId || !currentRole) return;
-      const nextMute = !isMuted;
-      if (localStream) localStream.getAudioTracks().forEach(t => { t.enabled = !nextMute; });
-      setMuteUI(nextMute);
-      await update(ref(db, `calls/${currentCallId}/muted`), { [currentRole]: nextMute });
-    });
-
-    async function startOutgoingCall(callType) {
+    async function startGroupCall(callType) {
       const to = normalizePhone(targetPhone.value);
       if (!to || to === currentUser) {
         dialerStatus.textContent = "Digite outro número válido.";
@@ -529,106 +849,143 @@
         currentCallType = callType;
         await setupLocalMedia(callType);
 
-        const callRef = push(ref(db, "calls"));
-        currentCallId = callRef.key;
-        currentRole = "caller";
-        setMuteUI(false);
+        const roomRef = push(ref(db, "rooms"));
+        const roomId = roomRef.key;
+        currentRoomId = roomId;
+        roomLabel.textContent = roomId.slice(-6);
 
-        createPeerConnection(currentCallId, "caller", callType);
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-
-        await set(callRef, {
-          from: currentUser,
-          to,
+        const order = [currentUser, to];
+        await set(roomRef, {
+          owner: currentUser,
+          firstInviter: currentUser,
           callType,
-          status: "ringing",
-          offer: { type: offer.type, sdp: offer.sdp },
-          muted: { caller: false, callee: false },
+          order,
+          participants: {
+            [currentUser]: { joinedAt: Date.now(), muted: false }
+          }
+        });
+
+        await push(ref(db, `inbox/${to}`), {
+          roomId,
+          from: currentUser,
+          callType,
           createdAt: Date.now()
         });
 
-        await push(ref(db, `inbox/${to}`), { callId: currentCallId, from: currentUser, callType });
-
         outgoingNumber.textContent = to;
-        outgoingTypeLabel.textContent = callType === "video" ? "Chamando por vídeo..." : "Chamando...";
         showScreen("outgoing");
-        watchCallState(currentCallId, to, "caller");
+        attachRoomListeners(roomId);
+
+        if (unsubOutgoing) unsubOutgoing();
+        unsubOutgoing = onValue(ref(db, `rooms/${roomId}/participants/${to}`), (snap) => {
+          if (snap.exists() && currentRoomId === roomId) {
+            if (unsubOutgoing) { unsubOutgoing(); unsubOutgoing = null; }
+            showScreen("active");
+            renderTiles();
+          }
+        });
       } catch (err) {
-        dialerStatus.textContent = `Erro ao ligar: ${err.message}`;
-        await endCallCleanup(false);
+        dialerStatus.textContent = `Erro: ${err.message}`;
+        await leaveRoomOnly();
       }
     }
 
-    callAudioBtn.addEventListener("click", () => startOutgoingCall("audio"));
-    callVideoBtn.addEventListener("click", () => startOutgoingCall("video"));
+    callAudioBtn.addEventListener("click", () => startGroupCall("audio"));
+    callVideoBtn.addEventListener("click", () => startGroupCall("video"));
 
-    async function acceptIncomingCall() {
+    async function acceptIncomingInvite() {
       stopRingtone();
-      if (!incomingCallData) return;
-      const { callId, from, callType } = incomingCallData;
+      if (!incomingInvite) return;
+      const { roomId, callType } = incomingInvite;
       try {
-        currentCallId = callId;
         currentCallType = callType;
-        currentRole = "callee";
+        currentRoomId = roomId;
+        roomLabel.textContent = roomId.slice(-6);
         setMuteUI(false);
-
         await setupLocalMedia(callType);
-        createPeerConnection(callId, "callee", callType);
 
-        const callSnap = await get(ref(db, `calls/${callId}`));
-        const call = callSnap.val();
-        if (!call?.offer) throw new Error("Oferta de chamada não encontrada.");
-
-        await pc.setRemoteDescription(new RTCSessionDescription(call.offer));
-        await flushPendingCandidates();
-
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-
-        await update(ref(db, `calls/${callId}`), {
-          status: "accepted",
-          answer: { type: answer.type, sdp: answer.sdp }
+        await set(ref(db, `rooms/${roomId}/participants/${currentUser}`), {
+          joinedAt: Date.now(),
+          muted: false
         });
 
-        activeNumber.textContent = from;
-        activeTypeLabel.textContent = callType === "video" ? "Em chamada de vídeo com" : "Em chamada com";
-        videoStage.classList.toggle("hidden", callType !== "video");
-        remoteMuteBanner.classList.add("hidden");
+        attachRoomListeners(roomId);
         showScreen("active");
       } catch (err) {
         dialerStatus.textContent = `Erro ao atender: ${err.message}`;
-        await endCallCleanup(true);
+        await leaveRoomOnly();
       }
     }
 
-    async function endCallCleanup(markEnded = true) {
-      stopRingtone();
-      if (currentCallId && markEnded) {
-        try { await update(ref(db, `calls/${currentCallId}`), { status: "ended" }); } catch (_) {}
+    addPersonBtn.addEventListener("click", () => {
+      addPersonPanel.classList.toggle("hidden");
+      inviteStatus.textContent = "";
+    });
+    closeInviteBtn.addEventListener("click", () => addPersonPanel.classList.add("hidden"));
+
+    sendInviteBtn.addEventListener("click", async () => {
+      const target = normalizePhone(invitePhone.value);
+      if (!target || target === currentUser || !currentRoomId) {
+        inviteStatus.textContent = "Digite outro número válido.";
+        return;
       }
-      if (unsubCall) { unsubCall(); unsubCall = null; }
-      if (unsubCandidates) { unsubCandidates(); unsubCandidates = null; }
-      if (pc) { pc.close(); pc = null; }
-      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
-      pendingCandidates = [];
-      localVideo.srcObject = null;
-      remoteVideo.srcObject = null;
-      remoteAudio.srcObject = null;
-      videoStage.classList.add("hidden");
-      currentCallId = null;
-      currentRole = null;
-      currentCallType = "audio";
-      incomingCallData = null;
-      resetKnob();
+      const roomRef = ref(db, `rooms/${currentRoomId}`);
+      const snap = await get(roomRef);
+      const room = snap.val() || {};
+      const order = Array.isArray(room.order) ? room.order : [currentUser];
+      if (!order.includes(target)) {
+        order.push(target);
+        await update(roomRef, { order });
+      }
+      await push(ref(db, `inbox/${target}`), {
+        roomId: currentRoomId,
+        from: currentUser,
+        callType: currentCallType,
+        createdAt: Date.now()
+      });
+      invitePhone.value = "";
+      inviteStatus.textContent = `Convite enviado para ${target}.`;
+    });
+
+    function setMuteUI(muted) {
+      isMuted = muted;
+      muteBtn.textContent = muted ? "Ativar som" : "Silenciar";
+      muteBtn.className = muted ? "ghost" : "amber";
+    }
+
+    muteBtn.addEventListener("click", async () => {
+      if (!currentRoomId || !currentUser) return;
+      const nextMute = !isMuted;
+      if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = !nextMute; });
+      setMuteUI(nextMute);
+      await update(ref(db, `rooms/${currentRoomId}/participants/${currentUser}`), { muted: nextMute });
+    });
+
+    async function leaveRoomOnly() {
+      stopRingtone();
+      if (unsubOutgoing) { unsubOutgoing(); unsubOutgoing = null; }
+      if (currentRoomId && currentUser) {
+        try { await remove(ref(db, `rooms/${currentRoomId}/participants/${currentUser}`)); } catch (_) {}
+      }
+      if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+      if (unsubSignals) { unsubSignals(); unsubSignals = null; }
+      Object.keys(peers).forEach(closePeer);
+      if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+      currentRoomId = null;
+      incomingInvite = null;
+      roomOrder = [];
+      participantsData = {};
+      tilesGrid.innerHTML = "";
+      addPersonPanel.classList.add("hidden");
       setMuteUI(false);
-      remoteMuteBanner.classList.add("hidden");
+      floatingCallTile.classList.add("hidden");
       showScreen("dialer");
     }
 
-    cancelOutBtn.addEventListener("click", () => endCallCleanup(true));
-    hangupBtn.addEventListener("click", () => endCallCleanup(true));
+    cancelOutBtn.addEventListener("click", leaveRoomOnly);
+    hangupBtn.addEventListener("click", leaveRoomOnly);
 
+    // Arrastar bolinha: esquerda = atender (verde), direita = recusar (vermelho)
     let dragging = false, startX = 0, currentOffset = 0;
     function resetKnob() {
       currentOffset = 0;
@@ -656,36 +1013,11 @@
       const maxOffset = (slideTrack.clientWidth - slideKnob.clientWidth) / 2 - 6;
       const action = currentOffset <= -maxOffset * 0.65 ? "accept" : currentOffset >= maxOffset * 0.65 ? "reject" : null;
       resetKnob();
-      if (action === "accept") await acceptIncomingCall();
-      else if (action === "reject") await endCallCleanup(true);
+      if (action === "accept") await acceptIncomingInvite();
+      else if (action === "reject") { stopRingtone(); incomingInvite = null; showScreen("dialer"); }
     }
     slideKnob.addEventListener("pointerup", onPointerUp);
     slideKnob.addEventListener("pointercancel", onPointerUp);
-
-    function watchCallState(callId, otherNumber, role) {
-      if (unsubCall) unsubCall();
-      unsubCall = onValue(ref(db, `calls/${callId}`), async (snap) => {
-        const call = snap.val();
-        if (!call) return;
-
-        if (role === "caller" && call.status === "accepted" && call.answer && pc && !pc.currentRemoteDescription) {
-          await pc.setRemoteDescription(new RTCSessionDescription(call.answer));
-          await flushPendingCandidates();
-          activeNumber.textContent = otherNumber;
-          activeTypeLabel.textContent = currentCallType === "video" ? "Em chamada de vídeo com" : "Em chamada com";
-          videoStage.classList.toggle("hidden", currentCallType !== "video");
-          remoteMuteBanner.classList.add("hidden");
-          showScreen("active");
-        }
-
-        const otherRole = role === "caller" ? "callee" : "caller";
-        remoteMuteBanner.classList.toggle("hidden", !Boolean(call.muted?.[otherRole]));
-
-        if (call.status === "ended") {
-          await endCallCleanup(false);
-        }
-      });
-    }
 
     const savedSession = loadSession();
     if (savedSession?.phone && savedSession?.passHash) {
