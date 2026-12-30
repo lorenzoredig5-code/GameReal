@@ -350,7 +350,7 @@ const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}}
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 
-/* WebRTC teste com áudio direto no <audio> + log completo */
+/* WebRTC corrigido: polite glare-handling, recvonly transceiver, limpeza de cands e áudio confiável */
 const rtcCfg = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -359,7 +359,7 @@ const rtcCfg = {
   ]
 };
 let micOn = false, localStream = null, currentServer = null;
-const pcs = new Map(); // remoteId -> { pc, audio, iceQueue, candRefs, lastOfferSdp, lastAnswerSdp, tracks, lastVol }
+const pcs = new Map();
 let voiceSignalRef = null;
 
 function setMicUI(){
@@ -376,6 +376,20 @@ function updateVoiceStatus(){
   $('voiceStatus').textContent = parts.join('\n');
 }
 
+async function attachLocalTracksToPC(pc){
+  if(!localStream) return;
+  const senders = pc.getSenders();
+  for(const tr of localStream.getAudioTracks()){
+    const existing = senders.find(s => s.track && s.track.kind === 'audio');
+    if(existing){
+      await existing.replaceTrack(tr).catch(()=>{});
+    } else {
+      pc.addTrack(tr, localStream);
+      dbg('RTC', `addTrack ${tr.kind} enabled=${tr.enabled}`);
+    }
+  }
+}
+
 async function ensureLocalAudio(){
   if(!localStream){
     dbg('MIC', 'pedindo getUserMedia...');
@@ -386,22 +400,54 @@ async function ensureLocalAudio(){
     dbg('MIC', `stream ok tracks=${localStream.getAudioTracks().length}`);
   }
   localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
+  for(const e of pcs.values()) await attachLocalTracksToPC(e.pc);
 }
 
 async function closePC(remoteId){
   const entry = pcs.get(remoteId);
   if(!entry) return;
-  (entry.candRefs || []).forEach(ref => ref.off());
-  if(entry.audio && entry.audio.parentNode) entry.audio.parentNode.removeChild(entry.audio);
+  (entry.candRefs || []).forEach(ref => { try{ ref.off(); }catch(_){} });
+  if(entry.audio){
+    entry.audio.pause();
+    entry.audio.srcObject = null;
+    if(entry.audio.parentNode) entry.audio.parentNode.removeChild(entry.audio);
+  }
   try{ entry.pc.close(); }catch(_){}
   pcs.delete(remoteId);
   updateVoiceStatus();
 }
 
+async function sendOfferTo(remoteId, entry, iceRestart=false){
+  if(!currentServer) return;
+  const pc = entry.pc;
+  try{
+    entry.makingOffer = true;
+    await attachLocalTracksToPC(pc);
+    const offer = await pc.createOffer({ offerToReceiveAudio:true, iceRestart });
+    if(pc.signalingState !== 'stable' && !iceRestart) return;
+    await pc.setLocalDescription(offer);
+    await db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}`).update({
+      offer: { type: offer.type, sdp: offer.sdp },
+      ts: Date.now()
+    });
+    dbg('OFFER_TX', `-> ${remoteId.slice(0,8)}${iceRestart?' (restart)':''}`);
+  }catch(err){
+    dbg('OFFER_ERR', `${remoteId.slice(0,8)} ${err.message}`);
+  }finally{
+    entry.makingOffer = false;
+  }
+}
+
 async function createPC(remoteId, isCaller, forceNew){
   if(!currentServer) return null;
   if(forceNew) await closePC(remoteId);
-  if(pcs.has(remoteId)) return pcs.get(remoteId);
+  if(pcs.has(remoteId)){
+    const existing = pcs.get(remoteId);
+    if(isCaller && existing.pc.signalingState === 'stable' && !existing.makingOffer){
+      await sendOfferTo(remoteId, existing, false);
+    }
+    return existing;
+  }
 
   dbg('RTC', `createPC remote=${remoteId.slice(0,8)} caller=${isCaller}`);
   const pc = new RTCPeerConnection(rtcCfg);
@@ -409,18 +455,23 @@ async function createPC(remoteId, isCaller, forceNew){
   audio.autoplay = true; audio.playsInline = true; audio.muted = false; audio.volume = 0;
   document.body.appendChild(audio);
 
-  const entry = { pc, audio, iceQueue:[], candRefs:[], lastOfferSdp:'', lastAnswerSdp:'', tracks:0, lastVol:0 };
+  const polite = myId > remoteId;
+  const entry = {
+    pc, audio, iceQueue:[], candRefs:[],
+    lastOfferSdp:'', lastAnswerSdp:'', tracks:0, lastVol:0,
+    makingOffer:false, ignoreOffer:false, isSettingRemote:false, polite
+  };
   pcs.set(remoteId, entry);
 
-  if(localStream){
-    localStream.getTracks().forEach(tr => {
-      pc.addTrack(tr, localStream);
-      dbg('RTC', `addTrack ${tr.kind} enabled=${tr.enabled}`);
-    });
-  }
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+  await attachLocalTracksToPC(pc);
 
   pc.onicegatheringstatechange = ()=>{ dbg('ICE_GATHER', `${remoteId.slice(0,8)} -> ${pc.iceGatheringState}`); updateVoiceStatus(); };
-  pc.oniceconnectionstatechange = ()=>{ dbg('ICE', `${remoteId.slice(0,8)} -> ${pc.iceConnectionState}`); updateVoiceStatus(); };
+  pc.oniceconnectionstatechange = ()=>{
+    dbg('ICE', `${remoteId.slice(0,8)} -> ${pc.iceConnectionState}`);
+    if(pc.iceConnectionState === 'failed' && polite) sendOfferTo(remoteId, entry, true);
+    updateVoiceStatus();
+  };
   pc.onconnectionstatechange = ()=>{ dbg('CONN', `${remoteId.slice(0,8)} -> ${pc.connectionState}`); updateVoiceStatus(); };
   pc.onsignalingstatechange = ()=>{ dbg('SIG', `${remoteId.slice(0,8)} -> ${pc.signalingState}`); updateVoiceStatus(); };
 
@@ -447,21 +498,19 @@ async function createPC(remoteId, isCaller, forceNew){
   entry.candRefs.push(remoteCandRef);
   remoteCandRef.on('child_added', async snap=>{
     const c = snap.val(); if(!c) return;
-    if(pc.remoteDescription && pc.remoteDescription.type){
-      await pc.addIceCandidate(new RTCIceCandidate(c)).catch(e=>dbg('CAND_ERR', e.message));
-    } else {
-      entry.iceQueue.push(c);
+    try{
+      if(pc.remoteDescription && pc.remoteDescription.type){
+        await pc.addIceCandidate(new RTCIceCandidate(c));
+      } else {
+        entry.iceQueue.push(c);
+      }
+    }catch(e){
+      if(!entry.ignoreOffer) dbg('CAND_ERR', e.message);
     }
   });
 
   if(isCaller){
-    const offer = await pc.createOffer({ offerToReceiveAudio:true });
-    await pc.setLocalDescription(offer);
-    await db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}`).update({
-      offer: { type: offer.type, sdp: offer.sdp },
-      ts: Date.now()
-    });
-    dbg('OFFER_TX', `-> ${remoteId.slice(0,8)}`);
+    await sendOfferTo(remoteId, entry, false);
   }
   updateVoiceStatus();
   return entry;
@@ -476,34 +525,49 @@ function attachVoiceSignaling(sid){
     const val = snap.val();
     if(!remoteId || remoteId===myId || !val) return;
 
-    if(val.offer && val.offer.sdp){
-      let entry = pcs.get(remoteId);
-      if(!entry || (entry.pc.signalingState !== 'stable' && entry.lastOfferSdp !== val.offer.sdp)){
-        entry = await createPC(remoteId, false, false);
+    const entry = await createPC(remoteId, false, false);
+    if(!entry) return;
+    const pc = entry.pc;
+
+    if(val.offer && val.offer.sdp && val.offer.sdp !== entry.lastOfferSdp){
+      const offerCollision = entry.makingOffer || pc.signalingState !== 'stable';
+      entry.ignoreOffer = !entry.polite && offerCollision;
+      if(entry.ignoreOffer){
+        dbg('GLARE_IGN', `<- ${remoteId.slice(0,8)}`);
+        return;
       }
-      if(entry && entry.lastOfferSdp !== val.offer.sdp){
-        dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
-        entry.lastOfferSdp = val.offer.sdp;
-        await entry.pc.setRemoteDescription(new RTCSessionDescription(val.offer));
-        for(const c of entry.iceQueue) await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+
+      entry.lastOfferSdp = val.offer.sdp;
+      dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
+      try{
+        entry.isSettingRemote = true;
+        if(offerCollision){
+          await pc.setLocalDescription({ type: 'rollback' });
+        }
+        await pc.setRemoteDescription(new RTCSessionDescription(val.offer));
+        for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
         entry.iceQueue = [];
-        const answer = await entry.pc.createAnswer();
-        await entry.pc.setLocalDescription(answer);
+        await attachLocalTracksToPC(pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
         await db.ref(`salas/${sid}/voice/${remoteId}/peers/${myId}`).update({
           answer: { type: answer.type, sdp: answer.sdp },
           ts: Date.now()
         });
         dbg('ANS_TX', `-> ${remoteId.slice(0,8)}`);
+      }catch(err){
+        dbg('OFFER_RX_ERR', `${remoteId.slice(0,8)} ${err.message}`);
+      }finally{
+        entry.isSettingRemote = false;
       }
     }
 
-    if(val.answer && val.answer.sdp){
-      const entry = pcs.get(remoteId);
-      if(entry && entry.lastAnswerSdp !== val.answer.sdp && entry.pc.signalingState === 'have-local-offer'){
-        dbg('ANS_RX', `<- ${remoteId.slice(0,8)}`);
+    if(val.answer && val.answer.sdp && val.answer.sdp !== entry.lastAnswerSdp){
+      if(pc.signalingState === 'have-local-offer'){
         entry.lastAnswerSdp = val.answer.sdp;
-        await entry.pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(e=>dbg('ANS_ERR', e.message));
-        for(const c of entry.iceQueue) await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+        dbg('ANS_RX', `<- ${remoteId.slice(0,8)}`);
+        await pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(e=>dbg('ANS_ERR', e.message));
+        for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
         entry.iceQueue = [];
       }
     }
@@ -517,8 +581,11 @@ async function connectVoiceToRemotes(remoteIds, forceOffer){
   if(!currentServer) return;
   for(const rid of remoteIds){
     if(rid === myId) continue;
-    if(forceOffer || (!pcs.has(rid) && myId < rid)){
-      await createPC(rid, true, forceOffer);
+    if(forceOffer){
+      const entry = await createPC(rid, false, false);
+      if(entry) await sendOfferTo(rid, entry, false);
+    } else if(!pcs.has(rid) && myId < rid){
+      await createPC(rid, true, false);
     }
   }
 }
@@ -661,6 +728,13 @@ async function enterServer(sid){
   currentServer = sid;
   dbg('ROOM', `entrou em ${sid}`);
   await db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
+  const oldVoiceSnap = await db.ref(`salas/${sid}/voice`).once('value').catch(()=>null);
+  if(oldVoiceSnap && oldVoiceSnap.exists()){
+    const vData = oldVoiceSnap.val() || {};
+    await Promise.all(Object.keys(vData).map(otherId =>
+      otherId !== myId ? db.ref(`salas/${sid}/voice/${otherId}/peers/${myId}`).remove().catch(()=>{}) : Promise.resolve()
+    ));
+  }
 
   serverPlayersRef = db.ref(`salas/${sid}/players`);
   serverChatRef = db.ref(`salas/${sid}/chat`).orderByChild('ts').startAt(joinedAt);
