@@ -381,7 +381,8 @@ let audioUnlocked = false;
 let audioCtx = null;
 
 // Fallback RTDB chunks
-let mediaRec = null, chunkTimer = null, relayEnabled = true, chunksRef = null, chunksStartedAt = 0;
+let mediaRec = null, chunkTimer = null, relayEnabled = true, chunksRef = null;
+const userChunkRefs = new Map();
 const chunkQueue = [];
 let playingChunk = false;
 let chunksTx = 0, chunksRx = 0;
@@ -425,7 +426,7 @@ function computeDistVolume(x, y, z){
   const p = man.position;
   const d = Math.hypot((x||p.x)-p.x, (y||p.y)-p.y, (z||p.z)-p.z);
   if(d >= VOICE_MAX_DIST) return 0;
-  return Math.max(0.15, Math.pow(1 - d / VOICE_MAX_DIST, 1.35));
+  return Math.max(0.45, Math.pow(1 - d / VOICE_MAX_DIST, 1.35));
 }
 
 function pumpChunkQueue(){
@@ -437,11 +438,16 @@ function pumpChunkQueue(){
   playingChunk = true;
   const a = new Audio(item.dataUrl);
   a.volume = Math.min(1, vol);
+  a.muted = false;
   a.playsInline = true;
-  const done = ()=>{ playingChunk = false; pumpChunkQueue(); };
-  a.onended = done;
-  a.onerror = done;
-  a.play().then(()=>{ audioUnlocked = true; }).catch(done);
+  const done = (reason)=>{
+    if(reason) dbg('CHUNK_SKIP', reason);
+    playingChunk = false;
+    pumpChunkQueue();
+  };
+  a.onended = ()=>done();
+  a.onerror = ()=>done('decode_err');
+  a.play().then(()=>{ audioUnlocked = true; }).catch(err=>done('play_' + (err && err.name || 'err')));
 }
 
 function pickRecorderMime(){
@@ -482,8 +488,7 @@ function startChunkRecorder(){
         x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1),
         ts: Date.now(),
         data: dataUrl
-      }).then(()=>{ chunksTx++; }).catch(()=>{});
-      // Limpa chunks antigos do próprio usuário
+      }).then(()=>{ chunksTx++; updateVoiceStatus(); }).catch(err=>dbg('TX_ERR', err.message));
       ref.orderByChild('ts').endAt(Date.now() - 8000).once('value').then(snap=>{
         snap.forEach(ch => ch.ref.remove().catch(()=>{}));
       }).catch(()=>{});
@@ -515,25 +520,41 @@ function stopChunkRecorder(){
   }
 }
 
-function attachChunkListener(sid){
+function detachChunkListeners(){
   if(chunksRef){ chunksRef.off(); chunksRef = null; }
+  for(const ref of userChunkRefs.values()){
+    try{ ref.off(); }catch(_){}
+  }
+  userChunkRefs.clear();
+}
+
+function attachChunkListener(sid){
+  detachChunkListeners();
   if(!db) return;
-  chunksStartedAt = Date.now() - 1000;
+  const seenKeys = new Set();
   chunksRef = db.ref(`salas/${sid}/voiceChunks`);
+
   chunksRef.on('child_added', snap=>{
     const senderId = snap.key;
-    if(!senderId || senderId === myId) return;
-    const chRef = db.ref(`salas/${sid}/voiceChunks/${senderId}`).orderByChild('ts').startAt(chunksStartedAt);
-    chRef.on('child_added', cSnap=>{
+    if(!senderId || senderId === myId || userChunkRefs.has(senderId)) return;
+    dbg('RX_USER', senderId.slice(0,8));
+
+    const userRef = db.ref(`salas/${sid}/voiceChunks/${senderId}`).limitToLast(8);
+    userChunkRefs.set(senderId, userRef);
+    userRef.on('child_added', cSnap=>{
+      const key = `${senderId}:${cSnap.key}`;
+      if(seenKeys.has(key)) return;
+      seenKeys.add(key);
+
       const v = cSnap.val();
       if(!v || !v.data) return;
-      if(Date.now() - (v.ts||0) > 7000) return;
       chunksRx++;
-      if(chunkQueue.length > 12) chunkQueue.shift();
+      if(chunkQueue.length > 10) chunkQueue.shift();
       chunkQueue.push(v);
       pumpChunkQueue();
-    });
-  });
+      updateVoiceStatus();
+    }, err=>dbg('RX_ERR', err.message));
+  }, err=>dbg('RX_ROOT_ERR', err.message));
 }
 
 async function attachLocalTracksToPC(pc){
@@ -743,7 +764,7 @@ async function connectVoiceToRemotes(remoteIds, forceOffer){
 
 function teardownVoice(){
   stopChunkRecorder();
-  if(chunksRef){ chunksRef.off(); chunksRef = null; }
+  detachChunkListeners();
   for(const rid of [...pcs.keys()]) closePC(rid);
   if(voiceSignalRef){ voiceSignalRef.off(); voiceSignalRef = null; }
   if(currentServer && db){
