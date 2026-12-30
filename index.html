@@ -17,9 +17,13 @@ div,button,input{position:fixed;box-sizing:border-box}
 #hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden;display:none}#hp div{position:static;height:100%;background:#e8553d}
 #hud{top:calc(34px + env(safe-area-inset-top,0px));left:14px;background:#0007;padding:5px 9px;border-radius:8px;font-size:12px;line-height:1.35;display:none}
 #trocar{top:calc(12px + env(safe-area-inset-top,0px));right:108px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;display:none}
-#chatToggle{left:14px;bottom:calc(162px + env(safe-area-inset-bottom,0px));width:auto;height:auto;border-radius:12px;padding:8px 13px;font-size:13px;z-index:20;display:none}
-#chat{left:14px;bottom:calc(208px + env(safe-area-inset-bottom,0px));width:min(330px,calc(100vw - 28px));display:none;flex-direction:column;gap:6px;touch-action:auto;z-index:25}
-#chatLog{position:static;height:190px;max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#090e1ae6;border:1px solid #fff2;border-radius:12px;padding:8px 10px;font-size:12px;line-height:1.4;user-select:text;-webkit-user-select:text;display:flex;flex-direction:column;gap:4px}
+#micBtn{left:14px;bottom:calc(212px + env(safe-area-inset-bottom,0px));width:48px;height:48px;border-radius:10px;border:3px solid #fff;background:#d93829;color:#fff;display:none;place-items:center;z-index:22;cursor:pointer;box-shadow:0 6px 18px #0008}
+#micBtn.on{background:#1fb855}
+#micBtn svg{width:24px;height:24px;fill:currentColor}
+#chatToggle{left:72px;bottom:calc(212px + env(safe-area-inset-bottom,0px));width:auto;height:48px;border-radius:10px;padding:0 14px;font-size:13px;z-index:20;display:none}
+#chat{left:14px;bottom:calc(268px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 28px));display:none;flex-direction:column;gap:6px;touch-action:auto;z-index:25}
+#chatLog{position:static;height:175px;max-height:40vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#3a3e46;border:1px solid #fff3;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.4;user-select:text;-webkit-user-select:text;display:flex;flex-direction:column;gap:4px}
+#chatLog.empty{background:#2b303a;color:#aeb5c2}
 #chatRow{position:static;display:flex;gap:6px}
 #chatIn{position:static;flex:1;min-width:0;border-radius:9px;border:1px solid #fff3;background:#0b101bf2;color:#fff;padding:8px 10px;font:inherit;user-select:text;-webkit-user-select:text}
 #chatSend{position:static;width:auto;height:auto;border-radius:9px;padding:8px 12px;font-size:12px}
@@ -49,11 +53,15 @@ button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;back
 <div id="hud"></div>
 <button id="trocar" class="btn sec">Servidores</button>
 
+<button id="micBtn" title="Chat de voz (proximidade)" aria-label="Microfone">
+  <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+</button>
+
 <button id="chatToggle" class="btn sec">Chat</button>
 <div id="chat">
-  <div id="chatLog"></div>
+  <div id="chatLog" class="empty">Nenhuma mensagem recente</div>
   <div id="chatRow">
-    <input id="chatIn" maxlength="120" placeholder="Falar neste servidor...">
+    <input id="chatIn" maxlength="120" placeholder="Digite aqui...">
     <button id="chatSend" class="btn">Enviar</button>
   </div>
 </div>
@@ -76,6 +84,8 @@ button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;back
 
 <script>
 const MAX_PLAYERS = 10;
+const BUBBLE_MS = 5000;
+const VOICE_MAX_DIST = 35;
 const DEFAULT_SERVERS = ['srv-1','srv-2','srv-3','srv-4','srv-5','srv-6'];
 
 const firebaseConfig = {
@@ -93,7 +103,6 @@ const db = firebase.database();
 
 const $=id=>document.getElementById(id);
 
-/* Botão de tela cheia */
 const fsBtn=$('fsBtn');
 function syncFsLabel(){ fsBtn.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; }
 fsBtn.onclick = async ()=>{
@@ -201,25 +210,39 @@ const J=(p,x,y,z)=>{const g=new T.Group;g.position.set(x,y,z);p.add(g);return g}
 const bone=(p,a,b,len,m)=>{M(new T.CylinderGeometry(a,b,len,12,1,true),m,0,-len/2,0,p);E(a,m,0,0,0,p);E(b,m,0,-len,0,p)};
 
 function makeLabel(text){
-  const c=document.createElement('canvas');c.width=420;c.height=120;
+  const c=document.createElement('canvas');c.width=420;c.height=100;
   const ctx=c.getContext('2d');
   const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;
   const matS=new T.SpriteMaterial({map:tex,transparent:true,depthTest:false});
-  const sp=new T.Sprite(matS);sp.scale.set(2.3,.66,1);
+  const sp=new T.Sprite(matS);sp.scale.set(2.1,.5,1);
   const set=(t)=>{
     ctx.clearRect(0,0,c.width,c.height);
-    ctx.fillStyle='rgba(10,14,24,.78)';
-    ctx.beginPath();ctx.roundRect(12,10,c.width-24,c.height-20,20);ctx.fill();
-    const lines=t.split('\n');
-    ctx.fillStyle='#fff';ctx.font='700 26px system-ui';ctx.textAlign='center';
-    ctx.fillText(lines[0]||'',c.width/2,48);
-    if(lines[1]){ctx.fillStyle='#ffd08a';ctx.font='600 21px system-ui';ctx.fillText(lines[1].slice(0,28),c.width/2,88);}
+    ctx.fillStyle='rgba(10,14,24,.75)';
+    ctx.beginPath();ctx.roundRect(14,14,c.width-28,c.height-28,18);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='700 30px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(t,c.width/2,c.height/2);
     tex.needsUpdate=true;
   };
   set(text);
   return {sprite:sp,set};
 }
-
+function makeBubble(){
+  const c=document.createElement('canvas');c.width=512;c.height=140;
+  const ctx=c.getContext('2d');
+  const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;
+  const matS=new T.SpriteMaterial({map:tex,transparent:true,depthTest:false});
+  const sp=new T.Sprite(matS);sp.scale.set(2.6,.71,1);sp.visible=false;
+  const set=(text)=>{
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath();ctx.roundRect(14,12,c.width-28,c.height-38,24);ctx.fill();
+    ctx.beginPath();ctx.moveTo(c.width/2-18,c.height-26);ctx.lineTo(c.width/2+18,c.height-26);ctx.lineTo(c.width/2,c.height-6);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#111622';ctx.font='700 28px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(text.slice(0,32),c.width/2,(c.height-26)/2+12);
+    tex.needsUpdate=true;
+  };
+  return {sprite:sp,set};
+}
 function makeCharacter(isRemote){
   const root=new T.Group;
   const shMat = isRemote ? std(0x5588aa,.6) : shirt;
@@ -230,12 +253,10 @@ function makeCharacter(isRemote){
   [-1,1].forEach(s=>{E(.017,std(0xf4eee8,.2),s*.038,.012,.098,head,1.2,.75,.6);E(.008,dark,s*.038,.012,.109,head);E(.03,dark,s*.04,.038,.102,head,1,.18,.35);E(.03,skin,s*.107,-.005,0,head,.45,1,.7)});
   const arm=[-1,1].map(s=>{const a=J(spine,s*.215,.46,0);bone(a,.068,.05,.17,shMat);bone(a,.048,.04,.29,skin);const e=J(a,0,-.29,0);bone(e,.042,.028,.26,skin);E(.04,skin,0,-.3,0,e,.6,1.1,1);return{s,a,e}});
   const leg=[-1,1].map(s=>{const h=J(hips,s*.092,-.02,0);bone(h,.092,.062,.45,pants);const k=J(h,0,-.45,0);bone(k,.062,.047,.38,pants);const f=J(k,0,-.43,0);E(.055,skin,0,-.02,.045,f,.95,.6,1.9);return{s,h,k,f}});
-  const label=makeLabel(myNick+'\nParado');
-  label.sprite.position.set(0,2.28,0);
-  root.add(label.sprite);
-  return {root,hips,spine,tor,neck,arm,leg,label};
+  const label=makeLabel(myNick);label.sprite.position.set(0,2.16,0);root.add(label.sprite);
+  const bubble=makeBubble();bubble.sprite.position.set(0,2.72,0);root.add(bubble.sprite);
+  return {root,hips,spine,tor,neck,arm,leg,label,bubble};
 }
-
 const fur=mat(0x6e4420,0xc4904e,3,5,70),cream=std(0xe0c9a0,.95);
 function makeDog(){
   const dog=new T.Group;
@@ -246,7 +267,6 @@ function makeDog(){
   [-1,1].forEach(a=>M(new T.ConeGeometry(.055,.15,8),fur,a*.085,.15,-.02,dh).rotation.z=-a*.3);dl.forEach(g=>E(.052,cream,0,-.37,.025,g,1,.65,1.4));
   return {dog,dh,tail,dl};
 }
-
 const localChar=makeCharacter(false);sc.add(localChar.root);const man=localChar.root;
 const localDog=makeDog();sc.add(localDog.dog);const dog=localDog.dog;
 
@@ -264,17 +284,141 @@ const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}}
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 
-/* Chat recolhível com rolagem */
-let chatOpen = false, unread = 0;
-function updateChatBtn(){ $('chatToggle').textContent = chatOpen ? 'Fechar chat' : (unread ? `Chat (${unread})` : 'Chat'); }
+/* Chat de voz por proximidade (WebRTC + Firebase RTDB) */
+const rtcCfg = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+let micOn = false, localStream = null, audioCtx = null;
+const pcs = new Map(); // remoteId -> { pc, gain, audio, addedIce }
+let voiceSignalRef = null;
+
+function setMicUI(){ $('micBtn').classList.toggle('on', micOn); }
+
+async function ensureLocalAudio(){
+  if(audioCtx && audioCtx.state==='suspended') await audioCtx.resume();
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if(!localStream){
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true }, video:false });
+    localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
+  }
+}
+
+async function createPC(remoteId, isCaller){
+  if(pcs.has(remoteId)) return pcs.get(remoteId);
+  const pc = new RTCPeerConnection(rtcCfg);
+  const gain = audioCtx ? audioCtx.createGain() : null;
+  const audio = new Audio();
+  audio.autoplay = true; audio.playsInline = true;
+  const entry = { pc, gain, audio, iceQueue: [] };
+  pcs.set(remoteId, entry);
+
+  if(localStream){
+    localStream.getTracks().forEach(tr => pc.addTrack(tr, localStream));
+  }
+
+  pc.ontrack = (ev)=>{
+    const stream = ev.streams[0];
+    if(!stream) return;
+    if(audioCtx){
+      const src = audioCtx.createMediaStreamSource(stream);
+      entry.gain = audioCtx.createGain();
+      entry.gain.gain.value = 0;
+      src.connect(entry.gain).connect(audioCtx.destination);
+    } else {
+      audio.srcObject = stream;
+    }
+  };
+
+  const candRef = db.ref(`salas/${currentServer}/voice/${myId}/peers/${remoteId}/cands`);
+  pc.onicecandidate = (ev)=>{ if(ev.candidate) candRef.push(ev.candidate.toJSON()).catch(()=>{}); };
+
+  const remoteCandRef = db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}/cands`);
+  remoteCandRef.on('child_added', async snap=>{
+    const c = snap.val(); if(!c) return;
+    if(pc.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+    else entry.iceQueue.push(c);
+  });
+
+  if(isCaller){
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}/offer`).set(offer);
+  }
+  return entry;
+}
+
+function attachVoiceSignaling(sid){
+  if(voiceSignalRef) voiceSignalRef.off();
+  voiceSignalRef = db.ref(`salas/${sid}/voice/${myId}/peers`);
+  voiceSignalRef.on('child_added', async snap=>{
+    const remoteId = snap.key;
+    const val = snap.val();
+    if(!remoteId || remoteId===myId || !val) return;
+    if(val.offer){
+      const entry = await createPC(remoteId, false);
+      await entry.pc.setRemoteDescription(new RTCSessionDescription(val.offer));
+      for(const c of entry.iceQueue) await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+      entry.iceQueue = [];
+      const answer = await entry.pc.createAnswer();
+      await entry.pc.setLocalDescription(answer);
+      await db.ref(`salas/${sid}/voice/${remoteId}/peers/${myId}/answer`).set(answer);
+    }
+    if(val.answer && pcs.has(remoteId)){
+      const entry = pcs.get(remoteId);
+      if(!entry.pc.currentRemoteDescription){
+        await entry.pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(()=>{});
+        for(const c of entry.iceQueue) await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+        entry.iceQueue = [];
+      }
+    }
+  });
+  voiceSignalRef.on('child_changed', async snap=>{
+    const remoteId = snap.key;
+    const val = snap.val();
+    if(val && val.answer && pcs.has(remoteId)){
+      const entry = pcs.get(remoteId);
+      if(!entry.pc.currentRemoteDescription){
+        await entry.pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(()=>{});
+      }
+    }
+  });
+}
+
+async function connectVoiceToRemotes(remoteIds){
+  if(!currentServer) return;
+  for(const rid of remoteIds){
+    if(rid === myId || pcs.has(rid)) continue;
+    if(myId < rid) await createPC(rid, true);
+  }
+}
+
+function teardownVoice(){
+  for(const [,e] of pcs.entries()){ e.pc.close(); }
+  pcs.clear();
+  if(voiceSignalRef){ voiceSignalRef.off(); voiceSignalRef = null; }
+  if(currentServer) db.ref(`salas/${currentServer}/voice/${myId}`).remove().catch(()=>{});
+}
+
+$('micBtn').onclick = async ()=>{
+  try{
+    await ensureLocalAudio();
+    micOn = !micOn;
+    localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
+    setMicUI();
+    await connectVoiceToRemotes([...remotes.keys()]);
+  }catch(_){
+    alert('Permita o microfone (requer HTTPS ou localhost).');
+  }
+};
+
+/* Chat cinza recolhível */
+let chatOpen = false, hasMsg = false, joinedAt = 0;
+function updateChatBtn(){ $('chatToggle').textContent = chatOpen ? 'Fechar chat' : 'Chat'; }
 $('chatToggle').onclick = ()=>{
   chatOpen = !chatOpen;
   $('chat').style.display = chatOpen ? 'flex' : 'none';
-  if(chatOpen){ unread = 0; $('chatLog').scrollTop = $('chatLog').scrollHeight; }
+  if(chatOpen) $('chatLog').scrollTop = $('chatLog').scrollHeight;
   updateChatBtn();
 };
 
-/* Lobby & Servidores */
 const customServers = JSON.parse(localStorage.getItem('vila_custom_srvs') || '[]');
 const expandedServers = new Set();
 let lobbyPlayersData = {};
@@ -341,19 +485,12 @@ function clearRemotes(){
   for(const e of remotes.values()) sc.remove(e.char.root, e.dogObj.dog);
   remotes.clear();
 }
-function stateText(d){
-  if(d.dead) return 'Morto';
-  if(d.air) return 'Pulando';
-  if(d.crouch) return 'Abaixado';
-  if((d.sp||0)>.3) return 'Andando';
-  return 'Parado';
-}
 function ensureRemote(id, nick){
   if(remotes.has(id)) return remotes.get(id);
   const char=makeCharacter(true);
   const dogObj=makeDog();
   sc.add(char.root, dogObj.dog);
-  const entry={char,dogObj,nick,targetPos:V(0,0,0),targetRy:0,targetSp:0,targetAir:0,targetCrouch:0,targetDead:0,dogPos:V(0,0,0),dogRy:0,dogSwim:0,phase:0,lastLabel:''};
+  const entry={char,dogObj,nick,targetPos:V(0,0,0),targetRy:0,targetSp:0,targetAir:0,targetCrouch:0,targetDead:0,dogPos:V(0,0,0),dogRy:0,dogSwim:0,phase:0,lastNick:'',lastBubble:''};
   remotes.set(id,entry);
   return entry;
 }
@@ -362,17 +499,26 @@ function enterServer(sid){
   if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
   if(serverPlayersRef) serverPlayersRef.off();
   if(serverChatRef) serverChatRef.off();
+  teardownVoice();
   clearRemotes();
-  $('chatLog').innerHTML = '';
-  unread = 0; chatOpen = false; $('chat').style.display = 'none'; updateChatBtn();
 
+  micOn = false; setMicUI();
+  hasMsg = false; chatOpen = false;
+  $('chat').style.display = 'none';
+  $('chatLog').className = 'empty';
+  $('chatLog').textContent = 'Nenhuma mensagem recente';
+  updateChatBtn();
+
+  joinedAt = Date.now();
   currentServer = sid;
   serverPlayersRef = db.ref(`salas/${sid}/players`);
-  serverChatRef = db.ref(`salas/${sid}/chat`).limitToLast(60);
+  serverChatRef = db.ref(`salas/${sid}/chat`).orderByChild('ts').startAt(joinedAt);
   myPlayerRef = serverPlayersRef.child(myId);
   myPlayerRef.onDisconnect().remove();
+  db.ref(`salas/${sid}/voice/${myId}`).onDisconnect().remove();
+  attachVoiceSignaling(sid);
 
-  serverPlayersRef.on('value', snap=>{
+  serverPlayersRef.on('value', async snap=>{
     const data = snap.val() || {};
     const seen = new Set();
     let count = 0;
@@ -386,32 +532,39 @@ function enterServer(sid){
       e.targetRy = d.ry||0; e.targetSp = d.sp||0;
       e.targetAir = d.air?1:0; e.targetCrouch = d.crouch?1:0; e.targetDead = d.dead?1:0;
       if(d.dog){ e.dogPos.set(d.dog.x||0, d.dog.y||0, d.dog.z||0); e.dogRy = d.dog.ry||0; e.dogSwim = d.dog.swim?1:0; }
-      const bText = (d.bubble && d.bubbleUntil > Date.now()) ? `💬 ${d.bubble}` : stateText(d);
-      const key = e.nick + '|' + bText;
-      if(key !== e.lastLabel){ e.lastLabel = key; e.char.label.set(e.nick + '\n' + bText); }
+      if(e.nick !== e.lastNick){ e.lastNick = e.nick; e.char.label.set(e.nick); }
+      const showB = d.bubble && d.bubbleUntil > Date.now();
+      const bText = showB ? d.bubble : '';
+      if(bText !== e.lastBubble){ e.lastBubble = bText; if(bText) e.char.bubble.set(bText); }
+      e.char.bubble.sprite.visible = !!bText;
     }
     for(const [id, e] of remotes.entries()){
-      if(!seen.has(id)){ sc.remove(e.char.root, e.dogObj.dog); remotes.delete(id); }
+      if(!seen.has(id)){
+        sc.remove(e.char.root, e.dogObj.dog); remotes.delete(id);
+        if(pcs.has(id)){ pcs.get(id).pc.close(); pcs.delete(id); }
+      }
     }
     $('hud').textContent = `${sid.toUpperCase()} • Nick: ${myNick} • Online: ${count + 1}/${MAX_PLAYERS}`;
+    if(localStream) await connectVoiceToRemotes([...seen]);
   });
 
   serverChatRef.on('child_added', snap=>{
     const m = snap.val();
     if(!m || !m.text) return;
+    if(!hasMsg){ hasMsg = true; $('chatLog').className = ''; $('chatLog').innerHTML = ''; }
     const log = $('chatLog');
-    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 45;
     const row = document.createElement('div');
     row.style.position = 'static';
     row.innerHTML = `<b style="color:#ffd08a">${m.nick}:</b> ${m.text.replace(/</g,'&lt;')}`;
     log.appendChild(row);
-    if(chatOpen && nearBottom) log.scrollTop = log.scrollHeight;
-    else if(!chatOpen){ unread++; updateChatBtn(); }
+    if(nearBottom) log.scrollTop = log.scrollHeight;
   });
 
   spawn();
   $('lobby').style.display = 'none';
-  $('hp').style.display = $('hud').style.display = $('trocar').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
+  $('hp').style.display = $('hud').style.display = $('trocar').style.display = $('micBtn').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
+  $('micBtn').style.display = 'grid';
   $('ag').style.display = $('pu').style.display = 'block';
 }
 
@@ -419,9 +572,10 @@ $('trocar').onclick = ()=>{
   if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
   if(serverPlayersRef) serverPlayersRef.off();
   if(serverChatRef) serverChatRef.off();
+  teardownVoice();
   clearRemotes();
-  currentServer = null; chatOpen = false;
-  $('hp').style.display = $('hud').style.display = $('trocar').style.display = $('chatToggle').style.display = $('chat').style.display = $('joy').style.display = $('ag').style.display = $('pu').style.display = 'none';
+  currentServer = null; chatOpen = false; micOn = false; setMicUI();
+  $('hp').style.display = $('hud').style.display = $('trocar').style.display = $('micBtn').style.display = $('chatToggle').style.display = $('chat').style.display = $('joy').style.display = $('ag').style.display = $('pu').style.display = 'none';
   $('lobby').style.display = 'grid';
 };
 
@@ -430,9 +584,12 @@ function sendChat(){
   const text = inp.value.trim();
   if(!text || !currentServer) return;
   inp.value = '';
+  const nowMs = Date.now();
   myBubble = text;
-  myBubbleUntil = Date.now() + 6000;
-  db.ref(`salas/${currentServer}/chat`).push({ nick: myNick, text, ts: firebase.database.ServerValue.TIMESTAMP }).catch(()=>{});
+  myBubbleUntil = nowMs + BUBBLE_MS;
+  localChar.bubble.set(text);
+  localChar.bubble.sprite.visible = true;
+  db.ref(`salas/${currentServer}/chat`).push({ nick: myNick, text, ts: nowMs }).catch(()=>{});
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
 }
 $('chatSend').onclick = sendChat;
@@ -445,7 +602,7 @@ vec3 g=vec3(0);vec2 q=u,d=(sp-u)/32.;float w=1.;for(int i=0;i<32;i++){q+=d;g+=ma
 c*=.9;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);float l=dot(c,vec3(.21,.72,.07));c=mix(vec3(l),c,1.12);c+=mix(vec3(-.01,.005,.03),vec3(.02,.008,-.02),l);c*=1.-.35*dot(u-.5,u-.5);gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}`});comp.addPass(fin);
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)};
 
-const P={};const to=(k,v,dt)=>P[k]=T.MathUtils.damp(P[k]||0,v,12,dt);let ly=yaw,lp=pit,last=performance.now(),localLabel='',netTimer=0;
+const P={};const to=(k,v,dt)=>P[k]=T.MathUtils.damp(P[k]||0,v,12,dt);let ly=yaw,lp=pit,last=performance.now(),netTimer=0;
 ren.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;const p=man.position;
 let ix=jx+(keys.KeyD||0)-(keys.KeyA||0),iy=jy+(keys.KeyW||0)-(keys.KeyS||0),m=Math.min(Math.hypot(ix,iy),1);if(dead||!currentServer)m=0;
 const wat=Math.hypot(p.x-lx,p.z-lz)<lr+1&&hgt(p.x,p.z)<-.35;
@@ -480,10 +637,11 @@ localChar.arm.forEach(({s,a,e},i)=>{const q=ph+i*Math.PI;a.rotation.set(S(q)*(.4
 if(dead){dead=Math.min(dead+dt,1.4);const k=cl(dead/1.1,0,1);man.rotation.x=-1.52*k*k;p.y=gy+.16*k;if(dead>=1.4)$('fim').style.display='grid'}else man.rotation.x=0;
 
 const bubbleActive = myBubble && myBubbleUntil > Date.now();
-const stLocal = bubbleActive ? `💬 ${myBubble}` : stateText({dead,air,crouch,sp});
-if(stLocal !== localLabel){ localLabel = stLocal; localChar.label.set(myNick+'\n'+stLocal); }
+localChar.bubble.sprite.visible = !!bubbleActive;
+localChar.label.sprite.quaternion.copy(cam.quaternion);
+localChar.bubble.sprite.quaternion.copy(cam.quaternion);
 
-for(const e of remotes.values()){
+for(const [id, e] of remotes.entries()){
   e.char.root.position.lerp(e.targetPos, Math.min(1, dt*12));
   e.char.root.rotation.y += Math.atan2(S(e.targetRy-e.char.root.rotation.y),C(e.targetRy-e.char.root.rotation.y))*Math.min(1,dt*12);
   e.char.root.rotation.x = e.targetDead ? -1.45 : 0;
@@ -497,8 +655,15 @@ for(const e of remotes.values()){
   e.dogObj.tail.rotation.z = S(t*11)*.5;
   e.dogObj.dl.forEach((g,i)=>g.rotation.x=e.dogSwim?(i<2?-.8:.7)+S(t*13+(i%2?Math.PI:0))*.8:S(t*7+(i===1||i===2?Math.PI:0))*(e.targetSp>.3?.7:0));
   e.char.label.sprite.quaternion.copy(cam.quaternion);
+  e.char.bubble.sprite.quaternion.copy(cam.quaternion);
+
+  const pcEntry = pcs.get(id);
+  if(pcEntry && pcEntry.gain){
+    const dist = p.distanceTo(e.char.root.position);
+    const vol = dist >= VOICE_MAX_DIST ? 0 : Math.pow(1 - dist / VOICE_MAX_DIST, 1.6);
+    pcEntry.gain.gain.setTargetAtTime(vol, audioCtx ? audioCtx.currentTime : 0, 0.08);
+  }
 }
-localChar.label.sprite.quaternion.copy(cam.quaternion);
 
 if(currentServer && myPlayerRef){
   netTimer += dt;
