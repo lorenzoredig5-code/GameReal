@@ -454,8 +454,11 @@ async function sendOfferTo(remoteId, entry, iceRestart=false){
     const offer = await pc.createOffer({ offerToReceiveAudio:true, iceRestart });
     if(pc.signalingState !== 'stable' && !iceRestart) return;
     await pc.setLocalDescription(offer);
+    const session = `${voiceSessionId}_${Date.now().toString(36)}`;
+    entry.activeSession = session;
+    await db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}/cands`).remove().catch(()=>{});
     await db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}`).update({
-      session: voiceSessionId,
+      session,
       offer: { type: offer.type, sdp: offer.sdp },
       ts: Date.now()
     });
@@ -488,7 +491,7 @@ async function createPC(remoteId, isCaller, forceNew){
   const entry = {
     pc, audio, iceQueue:[], candRefs:[],
     lastOfferKey:'', lastAnswerKey:'', tracks:0, lastVol:1,
-    makingOffer:false, ignoreOffer:false, isSettingRemote:false, polite
+    makingOffer:false, ignoreOffer:false, isSettingRemote:false, polite, activeSession:''
   };
   pcs.set(remoteId, entry);
 
@@ -509,7 +512,8 @@ async function createPC(remoteId, isCaller, forceNew){
     audio.srcObject = stream;
     audio.muted = false;
     audio.volume = 1;
-    audio.play().then(()=>dbg('AUDIO', `play OK ${remoteId.slice(0,8)}`))
+    audio.play()
+      .then(()=>{ audioUnlocked = true; dbg('AUDIO', `play OK ${remoteId.slice(0,8)}`); })
       .catch(err=>dbg('AUDIO_ERR', `${remoteId.slice(0,8)} ${err.message}`));
     updateVoiceStatus();
   };
@@ -519,7 +523,7 @@ async function createPC(remoteId, isCaller, forceNew){
     if(ev.candidate){
       const c = ev.candidate.toJSON();
       dbg('CAND_TX', `${remoteId.slice(0,8)} ${c.type || 'cand'}`);
-      myCandRef.push({ ...c, session: voiceSessionId }).catch(()=>{});
+      myCandRef.push({ ...c, session: entry.activeSession || voiceSessionId }).catch(()=>{});
     }
   };
 
@@ -527,6 +531,7 @@ async function createPC(remoteId, isCaller, forceNew){
   entry.candRefs.push(remoteCandRef);
   remoteCandRef.on('child_added', async snap=>{
     const c = snap.val(); if(!c) return;
+    if(entry.remoteSession && c.session && c.session !== entry.remoteSession) return;
     try{
       if(pc.remoteDescription && pc.remoteDescription.type){
         await pc.addIceCandidate(new RTCIceCandidate(c));
@@ -570,6 +575,7 @@ function attachVoiceSignaling(sid){
         }
 
         entry.lastOfferKey = offerKey;
+        entry.remoteSession = val.session || '';
         dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
         try{
           entry.isSettingRemote = true;
@@ -577,13 +583,17 @@ function attachVoiceSignaling(sid){
             await pc.setLocalDescription({ type: 'rollback' }).catch(()=>{});
           }
           await pc.setRemoteDescription(new RTCSessionDescription(val.offer));
-          for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+          for(const c of entry.iceQueue){
+            if(!entry.remoteSession || !c.session || c.session === entry.remoteSession){
+              await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+            }
+          }
           entry.iceQueue = [];
           await attachLocalTracksToPC(pc);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await db.ref(`salas/${sid}/voice/${remoteId}/peers/${myId}`).update({
-            session: voiceSessionId,
+            session: val.session || voiceSessionId,
             answer: { type: answer.type, sdp: answer.sdp },
             ts: Date.now()
           });
@@ -600,9 +610,14 @@ function attachVoiceSignaling(sid){
       const ansKey = `${val.session || ''}::${val.answer.sdp}`;
       if(ansKey !== entry.lastAnswerKey && pc.signalingState === 'have-local-offer'){
         entry.lastAnswerKey = ansKey;
+        entry.remoteSession = val.session || entry.remoteSession;
         dbg('ANS_RX', `<- ${remoteId.slice(0,8)}`);
         await pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(e=>dbg('ANS_ERR', e.message));
-        for(const c of entry.iceQueue) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+        for(const c of entry.iceQueue){
+          if(!entry.remoteSession || !c.session || c.session === entry.remoteSession){
+            await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+          }
+        }
         entry.iceQueue = [];
       }
     }
@@ -616,11 +631,13 @@ async function connectVoiceToRemotes(remoteIds, forceOffer){
   if(!currentServer) return;
   for(const rid of remoteIds){
     if(rid === myId) continue;
-    if(forceOffer){
-      const entry = await createPC(rid, false, false);
-      if(entry) await sendOfferTo(rid, entry, false);
-    } else if(!pcs.has(rid) && myId < rid){
-      await createPC(rid, true, false);
+    const existing = pcs.get(rid);
+    if(!existing){
+      if(myId < rid || forceOffer){
+        await createPC(rid, true, false);
+      }
+    } else if(forceOffer && existing.pc.signalingState === 'stable' && !existing.makingOffer){
+      await sendOfferTo(rid, existing, false);
     }
   }
 }
@@ -740,7 +757,6 @@ if(db){
 async function claimServerSlot(sid){
   if(!db) return true;
   const ref = db.ref(`salas/${sid}/players/${myId}`);
-  const now = serverNow();
   const res = await ref.transaction(curr => {
     if(curr) return curr;
     return {
@@ -749,12 +765,13 @@ async function claimServerSlot(sid){
       air: 0, crouch: 0, dead: 0, micOn: 0,
       bubble: '', bubbleUntil: 0,
       dog: { x: 0, y: 0, z: 0, ry: 0, swim: 0 },
-      ts: now
+      ts: firebase.database.ServerValue.TIMESTAMP
     };
   }).catch(()=>({ committed: true }));
   if(!res.committed) return false;
   const snap = await db.ref(`salas/${sid}/players`).once('value').catch(()=>null);
   const raw = (snap && snap.val()) || {};
+  const now = serverNow();
   const activeCount = Object.entries(raw).filter(([, p]) => p && (now - (p.ts||0) < 25000)).length;
   if(activeCount > MAX_PLAYERS){
     await ref.remove().catch(()=>{});
