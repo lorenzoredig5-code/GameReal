@@ -17,6 +17,11 @@ div,button,input{position:fixed;box-sizing:border-box}
 #hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden;display:none}#hp div{position:static;height:100%;background:#e8553d}
 #hud{top:calc(34px + env(safe-area-inset-top,0px));left:14px;background:#0007;padding:5px 9px;border-radius:8px;font-size:12px;line-height:1.35;display:none}
 #trocar{top:calc(12px + env(safe-area-inset-top,0px));right:108px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;display:none}
+#logToggle{top:calc(12px + env(safe-area-inset-top,0px));right:204px;left:auto;bottom:auto;width:auto;height:auto;border-radius:10px;padding:7px 11px;font-size:12px;z-index:25;display:none}
+#debugPanel{top:calc(52px + env(safe-area-inset-top,0px));right:12px;width:min(360px,calc(100vw - 24px));max-height:52vh;display:none;flex-direction:column;gap:6px;z-index:35;background:#080d17f0;border:1px solid #fff3;border-radius:12px;padding:10px;touch-action:auto;box-shadow:0 12px 32px #000a}
+#voiceStatus{position:static;font-size:11px;line-height:1.35;color:#9fd3ff;background:#0006;border-radius:8px;padding:6px 8px;white-space:pre-wrap;font-family:ui-monospace,monospace}
+#logActions{position:static;display:flex;gap:6px}
+#logBox{position:static;flex:1;min-height:110px;max-height:28vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#05080f;border:1px solid #fff2;border-radius:8px;padding:7px 8px;font:11px/1.35 ui-monospace,monospace;color:#d6f5d6;user-select:text;-webkit-user-select:text;display:flex;flex-direction:column;gap:2px}
 #micBtn{left:14px;bottom:calc(212px + env(safe-area-inset-bottom,0px));width:48px;height:48px;border-radius:10px;border:3px solid #fff;background:#d93829;color:#fff;display:none;place-items:center;z-index:22;cursor:pointer;box-shadow:0 6px 18px #0008}
 #micBtn.on{background:#1fb855}
 #micBtn svg{width:24px;height:24px;fill:currentColor}
@@ -51,7 +56,18 @@ button.ctrl{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;back
 <div id="dmg"></div>
 <div id="hp"><div></div></div>
 <div id="hud"></div>
+<button id="logToggle" class="btn sec">Log</button>
 <button id="trocar" class="btn sec">Servidores</button>
+
+<div id="debugPanel">
+  <div id="voiceStatus">VOZ: aguardando sala...</div>
+  <div id="logActions">
+    <button class="btn sec" id="btnClearLog" style="padding:5px 9px;font-size:11px">Limpar</button>
+    <button class="btn sec" id="btnCopyLog" style="padding:5px 9px;font-size:11px">Copiar</button>
+    <button class="btn" id="btnForceVoice" style="padding:5px 9px;font-size:11px">Reconectar voz</button>
+  </div>
+  <div id="logBox"></div>
+</div>
 
 <button id="micBtn" title="Chat de voz (proximidade)" aria-label="Microfone">
   <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
@@ -103,6 +119,39 @@ const db = firebase.database();
 
 const $=id=>document.getElementById(id);
 
+/* Logger completo na tela */
+const logLines = [];
+function dbg(tag, msg){
+  const t = new Date().toTimeString().slice(0,8);
+  const line = `[${t}] ${tag}: ${msg}`;
+  logLines.push(line);
+  if(logLines.length > 220) logLines.shift();
+  const box = $('logBox');
+  if(box){
+    const div = document.createElement('div');
+    div.style.position = 'static';
+    div.textContent = line;
+    box.appendChild(div);
+    while(box.children.length > 220) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+}
+window.addEventListener('error', e => dbg('ERR', `${e.message} @${e.lineno}`));
+window.addEventListener('unhandledrejection', e => dbg('PROM_ERR', String(e.reason && e.reason.message || e.reason)));
+
+let logOpen = false;
+$('logToggle').onclick = ()=>{
+  logOpen = !logOpen;
+  $('debugPanel').style.display = logOpen ? 'flex' : 'none';
+  $('logToggle').textContent = logOpen ? 'Fechar log' : 'Log';
+  if(logOpen) $('logBox').scrollTop = $('logBox').scrollHeight;
+};
+$('btnClearLog').onclick = ()=>{ logLines.length = 0; $('logBox').innerHTML = ''; dbg('LOG', 'limpo'); };
+$('btnCopyLog').onclick = async ()=>{
+  try{ await navigator.clipboard.writeText(logLines.join('\n')); dbg('LOG', 'copiado'); }
+  catch(_){ dbg('LOG', 'falha ao copiar'); }
+};
+
 const fsBtn=$('fsBtn');
 function syncFsLabel(){ fsBtn.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; }
 fsBtn.onclick = async ()=>{
@@ -125,6 +174,7 @@ function genNick10(){
 const myNick = localStorage.getItem('vila_nick10') || (()=>{const n=genNick10();localStorage.setItem('vila_nick10',n);return n;})();
 const myId = localStorage.getItem('vila_uid') || (()=>{const u='p_'+genNick10()+'_'+Math.random().toString(36).slice(2,6);localStorage.setItem('vila_uid',u);return u;})();
 $('myNickInfo').textContent = `Nick automático: ${myNick} • Máx: ${MAX_PLAYERS} jogadores/servidor`;
+dbg('INIT', `id=${myId.slice(0,12)} nick=${myNick} proto=${location.protocol}`);
 
 const T=THREE,R=Math.random,S=Math.sin,C=Math.cos,cl=T.MathUtils.clamp,V=(x,y,z)=>new T.Vector3(x,y,z);
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.35));ren.setSize(innerWidth,innerHeight);ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;document.body.prepend(ren.domElement);
@@ -300,62 +350,52 @@ const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className='ctrl'}}
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 
-/* Chat de voz por proximidade (WebRTC + Firebase RTDB corrigido) */
+/* WebRTC teste com áudio direto no <audio> + log completo */
 const rtcCfg = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' }
   ]
 };
-let micOn = false, localStream = null, audioCtx = null;
-const pcs = new Map(); // remoteId -> { pc, gain, audio, iceQueue, candRefs }
+let micOn = false, localStream = null, currentServer = null;
+const pcs = new Map(); // remoteId -> { pc, audio, iceQueue, candRefs, lastOfferSdp, lastAnswerSdp, tracks, lastVol }
 let voiceSignalRef = null;
-let currentServer = null;
 
 function setMicUI(){
   $('micBtn').classList.toggle('on', micOn);
   localChar.micIcon.visible = micOn;
 }
 
-async function unlockAudio(){
-  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if(audioCtx.state === 'suspended') await audioCtx.resume().catch(()=>{});
+function updateVoiceStatus(){
+  const parts = [`MIC: ${micOn ? 'ON' : 'OFF'} | PEERS: ${pcs.size}`];
+  for(const [rid, e] of pcs.entries()){
+    const pc = e.pc;
+    parts.push(`${rid.slice(0,8)}: sig=${pc.signalingState} ice=${pc.iceConnectionState} conn=${pc.connectionState} tr=${e.tracks} vol=${(e.lastVol||0).toFixed(2)}`);
+  }
+  $('voiceStatus').textContent = parts.join('\n');
 }
 
 async function ensureLocalAudio(){
-  await unlockAudio();
   if(!localStream){
+    dbg('MIC', 'pedindo getUserMedia...');
     localStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true },
       video:false
     });
+    dbg('MIC', `stream ok tracks=${localStream.getAudioTracks().length}`);
   }
   localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
-}
-
-function attachRemoteStreamToEntry(entry, stream){
-  if(!stream || entry.streamAttached) return;
-  entry.streamAttached = true;
-  entry.audio.srcObject = stream;
-  entry.audio.muted = false;
-  entry.audio.volume = 1;
-  entry.audio.play().catch(()=>{});
-  if(audioCtx){
-    try{
-      const src = audioCtx.createMediaStreamSource(stream);
-      entry.gain = audioCtx.createGain();
-      entry.gain.gain.value = 0.001;
-      src.connect(entry.gain).connect(audioCtx.destination);
-    }catch(_){}
-  }
 }
 
 async function closePC(remoteId){
   const entry = pcs.get(remoteId);
   if(!entry) return;
   (entry.candRefs || []).forEach(ref => ref.off());
+  if(entry.audio && entry.audio.parentNode) entry.audio.parentNode.removeChild(entry.audio);
   try{ entry.pc.close(); }catch(_){}
   pcs.delete(remoteId);
+  updateVoiceStatus();
 }
 
 async function createPC(remoteId, isCaller, forceNew){
@@ -363,27 +403,44 @@ async function createPC(remoteId, isCaller, forceNew){
   if(forceNew) await closePC(remoteId);
   if(pcs.has(remoteId)) return pcs.get(remoteId);
 
+  dbg('RTC', `createPC remote=${remoteId.slice(0,8)} caller=${isCaller}`);
   const pc = new RTCPeerConnection(rtcCfg);
   const audio = document.createElement('audio');
-  audio.autoplay = true; audio.playsInline = true; audio.muted = false;
-  const entry = { pc, gain:null, audio, iceQueue:[], candRefs:[], streamAttached:false };
+  audio.autoplay = true; audio.playsInline = true; audio.muted = false; audio.volume = 0;
+  document.body.appendChild(audio);
+
+  const entry = { pc, audio, iceQueue:[], candRefs:[], lastOfferSdp:'', lastAnswerSdp:'', tracks:0, lastVol:0 };
   pcs.set(remoteId, entry);
 
   if(localStream){
     localStream.getTracks().forEach(tr => {
-      const senders = pc.getSenders().filter(s => s.track && s.track.kind === tr.kind);
-      if(!senders.length) pc.addTrack(tr, localStream);
+      pc.addTrack(tr, localStream);
+      dbg('RTC', `addTrack ${tr.kind} enabled=${tr.enabled}`);
     });
   }
 
+  pc.onicegatheringstatechange = ()=>{ dbg('ICE_GATHER', `${remoteId.slice(0,8)} -> ${pc.iceGatheringState}`); updateVoiceStatus(); };
+  pc.oniceconnectionstatechange = ()=>{ dbg('ICE', `${remoteId.slice(0,8)} -> ${pc.iceConnectionState}`); updateVoiceStatus(); };
+  pc.onconnectionstatechange = ()=>{ dbg('CONN', `${remoteId.slice(0,8)} -> ${pc.connectionState}`); updateVoiceStatus(); };
+  pc.onsignalingstatechange = ()=>{ dbg('SIG', `${remoteId.slice(0,8)} -> ${pc.signalingState}`); updateVoiceStatus(); };
+
   pc.ontrack = (ev)=>{
+    entry.tracks++;
     const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
-    attachRemoteStreamToEntry(entry, stream);
+    audio.srcObject = stream;
+    audio.muted = false;
+    audio.play().then(()=>dbg('AUDIO', `play OK ${remoteId.slice(0,8)}`))
+      .catch(err=>dbg('AUDIO_ERR', `${remoteId.slice(0,8)} ${err.message}`));
+    updateVoiceStatus();
   };
 
   const myCandRef = db.ref(`salas/${currentServer}/voice/${myId}/peers/${remoteId}/cands`);
   pc.onicecandidate = (ev)=>{
-    if(ev.candidate) myCandRef.push(ev.candidate.toJSON()).catch(()=>{});
+    if(ev.candidate){
+      const c = ev.candidate.toJSON();
+      dbg('CAND_TX', `${remoteId.slice(0,8)} ${c.type || 'cand'}`);
+      myCandRef.push(c).catch(()=>{});
+    }
   };
 
   const remoteCandRef = db.ref(`salas/${currentServer}/voice/${remoteId}/peers/${myId}/cands`);
@@ -391,7 +448,7 @@ async function createPC(remoteId, isCaller, forceNew){
   remoteCandRef.on('child_added', async snap=>{
     const c = snap.val(); if(!c) return;
     if(pc.remoteDescription && pc.remoteDescription.type){
-      await pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+      await pc.addIceCandidate(new RTCIceCandidate(c)).catch(e=>dbg('CAND_ERR', e.message));
     } else {
       entry.iceQueue.push(c);
     }
@@ -404,7 +461,9 @@ async function createPC(remoteId, isCaller, forceNew){
       offer: { type: offer.type, sdp: offer.sdp },
       ts: Date.now()
     });
+    dbg('OFFER_TX', `-> ${remoteId.slice(0,8)}`);
   }
+  updateVoiceStatus();
   return entry;
 }
 
@@ -419,11 +478,11 @@ function attachVoiceSignaling(sid){
 
     if(val.offer && val.offer.sdp){
       let entry = pcs.get(remoteId);
-      const isReset = entry && entry.lastOfferSdp === val.offer.sdp;
-      if(!entry || (entry.pc.signalingState !== 'stable' && !isReset)){
+      if(!entry || (entry.pc.signalingState !== 'stable' && entry.lastOfferSdp !== val.offer.sdp)){
         entry = await createPC(remoteId, false, false);
       }
       if(entry && entry.lastOfferSdp !== val.offer.sdp){
+        dbg('OFFER_RX', `<- ${remoteId.slice(0,8)}`);
         entry.lastOfferSdp = val.offer.sdp;
         await entry.pc.setRemoteDescription(new RTCSessionDescription(val.offer));
         for(const c of entry.iceQueue) await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
@@ -434,14 +493,16 @@ function attachVoiceSignaling(sid){
           answer: { type: answer.type, sdp: answer.sdp },
           ts: Date.now()
         });
+        dbg('ANS_TX', `-> ${remoteId.slice(0,8)}`);
       }
     }
 
     if(val.answer && val.answer.sdp){
       const entry = pcs.get(remoteId);
       if(entry && entry.lastAnswerSdp !== val.answer.sdp && entry.pc.signalingState === 'have-local-offer'){
+        dbg('ANS_RX', `<- ${remoteId.slice(0,8)}`);
         entry.lastAnswerSdp = val.answer.sdp;
-        await entry.pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(()=>{});
+        await entry.pc.setRemoteDescription(new RTCSessionDescription(val.answer)).catch(e=>dbg('ANS_ERR', e.message));
         for(const c of entry.iceQueue) await entry.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
         entry.iceQueue = [];
       }
@@ -474,11 +535,25 @@ $('micBtn').onclick = async ()=>{
     micOn = !micOn;
     localStream.getAudioTracks().forEach(tr => tr.enabled = micOn);
     setMicUI();
-    if(micOn){
-      await connectVoiceToRemotes([...remotes.keys()], true);
-    }
-  }catch(_){
+    dbg('MIC', `toggle -> ${micOn ? 'ON' : 'OFF'}`);
+    if(micOn) await connectVoiceToRemotes([...remotes.keys()], true);
+    updateVoiceStatus();
+  }catch(err){
+    dbg('MIC_ERR', err.message || String(err));
     alert('Permita o microfone (requer HTTPS ou localhost).');
+  }
+};
+
+$('btnForceVoice').onclick = async ()=>{
+  try{
+    await ensureLocalAudio();
+    micOn = true;
+    localStream.getAudioTracks().forEach(tr => tr.enabled = true);
+    setMicUI();
+    dbg('VOICE', 'forçando reconexão...');
+    await connectVoiceToRemotes([...remotes.keys()], true);
+  }catch(err){
+    dbg('VOICE_ERR', err.message);
   }
 };
 
@@ -567,8 +642,7 @@ function ensureRemote(id, nick){
   return entry;
 }
 
-function enterServer(sid){
-  unlockAudio().catch(()=>{});
+async function enterServer(sid){
   if(myPlayerRef){ myPlayerRef.onDisconnect().cancel(); myPlayerRef.remove().catch(()=>{}); }
   if(serverPlayersRef) serverPlayersRef.off();
   if(serverChatRef) serverChatRef.off();
@@ -576,14 +650,18 @@ function enterServer(sid){
   clearRemotes();
 
   micOn = false; setMicUI();
-  hasMsg = false; chatOpen = false;
-  $('chat').style.display = 'none';
+  hasMsg = false; chatOpen = false; logOpen = false;
+  $('chat').style.display = $('debugPanel').style.display = 'none';
+  $('logToggle').textContent = 'Log';
   $('chatLog').className = 'empty';
   $('chatLog').textContent = 'Nenhuma mensagem recente';
   updateChatBtn();
 
   joinedAt = Date.now();
   currentServer = sid;
+  dbg('ROOM', `entrou em ${sid}`);
+  await db.ref(`salas/${sid}/voice/${myId}`).remove().catch(()=>{});
+
   serverPlayersRef = db.ref(`salas/${sid}/players`);
   serverChatRef = db.ref(`salas/${sid}/chat`).orderByChild('ts').startAt(joinedAt);
   myPlayerRef = serverPlayersRef.child(myId);
@@ -621,6 +699,7 @@ function enterServer(sid){
     }
     $('hud').textContent = `${sid.toUpperCase()} • Nick: ${myNick} • Online: ${count + 1}/${MAX_PLAYERS}`;
     await connectVoiceToRemotes([...seen], false);
+    updateVoiceStatus();
   });
 
   serverChatRef.on('child_added', snap=>{
@@ -638,7 +717,7 @@ function enterServer(sid){
 
   spawn();
   $('lobby').style.display = 'none';
-  $('hp').style.display = $('hud').style.display = $('trocar').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
+  $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('trocar').style.display = $('chatToggle').style.display = $('joy').style.display = 'block';
   $('micBtn').style.display = 'grid';
   $('ag').style.display = $('pu').style.display = 'block';
 }
@@ -649,8 +728,8 @@ $('trocar').onclick = ()=>{
   if(serverChatRef) serverChatRef.off();
   teardownVoice();
   clearRemotes();
-  currentServer = null; chatOpen = false; micOn = false; setMicUI();
-  $('hp').style.display = $('hud').style.display = $('trocar').style.display = $('micBtn').style.display = $('chatToggle').style.display = $('chat').style.display = $('joy').style.display = $('ag').style.display = $('pu').style.display = 'none';
+  currentServer = null; chatOpen = false; logOpen = false; micOn = false; setMicUI();
+  $('hp').style.display = $('hud').style.display = $('logToggle').style.display = $('debugPanel').style.display = $('trocar').style.display = $('micBtn').style.display = $('chatToggle').style.display = $('chat').style.display = $('joy').style.display = $('ag').style.display = $('pu').style.display = 'none';
   $('lobby').style.display = 'grid';
 };
 
@@ -677,7 +756,7 @@ vec3 g=vec3(0);vec2 q=u,d=(sp-u)/32.;float w=1.;for(int i=0;i<32;i++){q+=d;g+=ma
 c*=.9;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);float l=dot(c,vec3(.21,.72,.07));c=mix(vec3(l),c,1.12);c+=mix(vec3(-.01,.005,.03),vec3(.02,.008,-.02),l);c*=1.-.35*dot(u-.5,u-.5);gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.);}`});comp.addPass(fin);
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)};
 
-const P={};const to=(k,v,dt)=>P[k]=T.MathUtils.damp(P[k]||0,v,12,dt);let ly=yaw,lp=pit,last=performance.now(),netTimer=0;
+const P={};const to=(k,v,dt)=>P[k]=T.MathUtils.damp(P[k]||0,v,12,dt);let ly=yaw,lp=pit,last=performance.now(),netTimer=0,uiTimer=0;
 ren.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;const p=man.position;
 let ix=jx+(keys.KeyD||0)-(keys.KeyA||0),iy=jy+(keys.KeyW||0)-(keys.KeyS||0),m=Math.min(Math.hypot(ix,iy),1);if(dead||!currentServer)m=0;
 const wat=Math.hypot(p.x-lx,p.z-lz)<lr+1&&hgt(p.x,p.z)<-.35;
@@ -738,11 +817,14 @@ for(const [id, e] of remotes.entries()){
   if(pcEntry){
     const dist = p.distanceTo(e.char.root.position);
     const vol = dist >= VOICE_MAX_DIST ? 0 : Math.pow(1 - dist / VOICE_MAX_DIST, 1.6);
-    if(pcEntry.gain && audioCtx) pcEntry.gain.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.08);
     pcEntry.audio.volume = vol;
+    pcEntry.lastVol = vol;
     if(pcEntry.audio.paused && pcEntry.audio.srcObject) pcEntry.audio.play().catch(()=>{});
   }
 }
+
+uiTimer += dt;
+if(uiTimer >= 0.5 && logOpen){ uiTimer = 0; updateVoiceStatus(); }
 
 if(currentServer && myPlayerRef){
   netTimer += dt;
