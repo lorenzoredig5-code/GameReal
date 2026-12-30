@@ -2,10 +2,11 @@
 <meta name="claude:search" content="Jogo 3D de mundo aberto em terceira pessoa ao entardecer, com quatro casas, um lago e uma fogueira que causa dano. Controles por joystick, pular e agachar.">
 <style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#141b2d;font:600 15px system-ui;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}
 div,button{position:fixed;box-sizing:border-box}#hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden}#hp div{position:static;height:100%;background:#e8553d}
+#fs{top:calc(14px + env(safe-area-inset-top,0px));right:14px;bottom:auto;width:44px;height:44px;border-radius:10px;font-size:20px;display:grid;place-content:center}
 #joy{left:22px;bottom:calc(28px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:#fff2;border:2px solid #fff6}#knob{left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#fffb}
 button{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;background:#0005;color:#fff;font:inherit;right:20px;bottom:calc(30px + env(safe-area-inset-bottom,0px))}#ag{right:108px}button.on{background:#e8a33dcc}
 #dmg{inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #c0180a;opacity:0}#fim{inset:0;background:#000b;display:none;place-content:center;text-align:center}#fim button{position:static;width:200px;height:52px;border-radius:12px;margin-top:14px}</style></head><body>
-<div id="dmg"></div><div id="hp"><div></div></div><div id="joy"><div id="knob"></div></div><button id="ag">Agachar</button><button id="pu">Pular</button>
+<div id="dmg"></div><div id="hp"><div></div></div><button id="fs" title="Tela cheia">⛶</button><div id="joy"><div id="knob"></div></div><button id="ag">Agachar</button><button id="pu">Pular</button>
 <div id="fim"><h2>Você morreu queimado</h2><button id="re">Renascer</button></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
@@ -124,6 +125,7 @@ const joy=$('joy'),knob=$('knob');function mv(e){const r=joy.getBoundingClientRe
 joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);mv(e)};joy.onpointermove=e=>{if(e.pointerId===jid)mv(e)};joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;knob.style.transform=''};
 const cv=ren.domElement;cv.onpointerdown=e=>{cid=e.pointerId;px=e.clientX;py=e.clientY;cv.setPointerCapture(cid)};cv.onpointermove=e=>{if(e.pointerId!==cid)return;yaw-=(e.clientX-px)*.006;pit=cl(pit+(e.clientY-py)*.004,-.05,1.1);px=e.clientX;py=e.clientY};cv.onpointerup=cv.onpointercancel=()=>cid=null;
 const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className=''}},duck=()=>{crouch^=1;$('ag').className=crouch?'on':''};$('pu').onpointerdown=jump;$('ag').onpointerdown=duck;
+$('fs').onclick=()=>{const d=document,el=d.documentElement;if(!d.fullscreenElement&&!d.webkitFullscreenElement)(el.requestFullscreen||el.webkitRequestFullscreen)?.call(el);else(d.exitFullscreen||d.webkitExitFullscreen)?.call(d)};
 onkeydown=e=>{keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
 /* cachorro */
