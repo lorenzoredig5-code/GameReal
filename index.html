@@ -204,15 +204,17 @@ let lite=false;
 const liteSw=$('liteSw');
 function applyLite(on){
   lite=on;liteSw.classList.toggle('on',on);
-  ren.setPixelRatio(on?.55:Math.min(devicePixelRatio,1.5));
+  ren.setPixelRatio(on?.45:Math.min(devicePixelRatio,1.5));
   ren.shadowMap.enabled=!on;
   sun.castShadow=!on;fl.castShadow=!on;
   trunk.castShadow=crown.castShadow=rocks.castShadow=!on;
   grass.visible=!on;
-  trunk.count=on?120:trees.length;crown.count=on?120:trees.length;
-  rocks.count=on?40:500;
+  trunk.count=on?60:trees.length;crown.count=on?60:trees.length;
+  rocks.count=on?20:500;
+  lago.visible=!on;
+  sc.fog.density=on?.012:.0045;
   dec.visible=!on;dm.visible=!on;
-  sc.traverse(o=>{if(o.isPoints&&o!==dm)o.visible=!on});
+  sc.traverse(o=>{if(o.isPoints&&o!==dm&&o!==stars)o.visible=!on});
   comp.passes[1].enabled=!on;
   if(on)fin.uniforms.ray.value=0;
   aviso(on?'Modo Leve: ON (ultra)':'Modo Leve: OFF');
@@ -413,7 +415,7 @@ root.off('value',onRooms);$('lob').style.display='none';me=ref;myUid=uid;room=id
 attachVoiceSignals(uid);
 db.ref('.info/connected').on('value',q=>{if(q.val()){ref.onDisconnect().remove();hr.onDisconnect().remove();last2=''}else $('st').textContent='Reconectando…'});
 setInterval(()=>{const a=Date.now();ref.update({n:nick,mic:micOn,ts:firebase.database.ServerValue.TIMESTAMP}).then(()=>{ping=Date.now()-a;$('st').textContent='Servidor '+id.slice(1)+' · '+(Object.keys(others).length+1)+'/10 · '+ping+' ms'}).catch(e=>$('st').textContent='Erro: '+e.message)},3000);
-hr.on('child_added',q=>{q.ref.remove();if(dead||ko>0)return;hits++;ko=3.2;hp=Math.max(0,hp-15);hurt=1;if(!hp)dead=.01});
+hr.on('child_added',q=>{const val=q.val();q.ref.remove();if(dead)return;if(val==='bite'){hp=Math.max(0,hp-1);hurt=Math.max(hurt,.35);snd.hurt();if(!hp)dead=.01;return}if(ko>0)return;hits++;ko=3.2;hp=Math.max(0,hp-15);hurt=1;if(!hp)dead=.01});
 pr.on('value',q=>{const v=alive(q.val());for(const k in v){if(k===uid||!v[k].j)continue;let o=others[k];if(!o){const g=man.clone(),W={value:0},L={value:0},M2={};const c=(m,wet)=>{if(!M2[m.uuid]){const n=m.clone();if(wet){n.onBeforeCompile=mk(W,L);n.customProgramCacheKey=()=>'wet'}M2[m.uuid]=n}return M2[m.uuid]};g.traverse(n=>{const m=n.material;if(m===pants||m===shirt)n.material=c(m,1);else if(m===headM||m===handM||m===footM)n.material=c(m)});const list=[];g.traverse(n=>list.push(n));sc.add(g);o=aviso(v[k].n+' entrou');others[k]={n:v[k].n,g,W,L,j:ji.map(i=>list[i]),h:c(headM),a:c(handM),tag:tag(),d:v[k],sn:v[k].sn,mn:v[k].mn,bt:0,dr:0,kicks:0,rag:0,bruise:0};g.position.fromArray(v[k].x);const pc=ensurePeer(k);if(micOn)sendOffer(k,pc,true)}o.d=v[k];o.n=v[k].n}
 for(const k in others)if(!v[k]){aviso(others[k].n+' saiu');sc.remove(others[k].g);others[k].tag.remove();delete lastSdp[k+'_'+uid];if(peers[k]){peers[k].close();delete peers[k]}if(remoteAudios[k]){remoteAudios[k].remove();delete remoteAudios[k]}delete others[k]}
 renderList()})}
@@ -540,8 +542,8 @@ const later=(s,f)=>timers.push({s,f});
 let ac,master,noiseBuf;
 function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A;master=ac.createGain();master.gain.value=.5;master.connect(ac.destination);noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1}if(ac.state==='suspended')ac.resume()}
 addEventListener('pointerdown',audio,true);addEventListener('keydown',audio,true);
-function env(src,vol,dur,when,f,type){const g=ac.createGain(),t0=ac.currentTime+when;g.gain.setValueAtTime(.001,t0);g.gain.linearRampToValueAtTime(vol,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+dur);let n=src;if(f){const q=ac.createBiquadFilter();q.type=type||'lowpass';q.frequency.value=f;n.connect(q);n=q}n.connect(g);g.connect(master);src.start(t0);src.stop(t0+dur+.05)}
-function tone(f,f2,dur,vol,type='sine',when=0){if(!ac||vol<.005)return;const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime+when);o.frequency.exponentialRampToValueAtTime(f2,ac.currentTime+when+dur);env(o,vol,dur,when)}
+function env(src,vol,dur,when,f,type){const g=ac.createGain(),t0=ac.currentTime+when;g.gain.setValueToTime(.001,t0);g.gain.linearRampToValueToTime(vol,t0+.01);g.gain.exponentialRampToValueToTime(.001,t0+dur);let n=src;if(f){const q=ac.createBiquadFilter();q.type=type||'lowpass';q.frequency.value=f;n.connect(q);n=q}n.connect(g);g.connect(master);src.start(t0);src.stop(t0+dur+.05)}
+function tone(f,f2,dur,vol,type='sine',when=0){if(!ac||vol<.005)return;const o=ac.createOscillator();o.type=type;o.frequency.setValueToTime(f,ac.currentTime+when);o.frequency.exponentialRampToValueToTime(f2,ac.currentTime+when+dur);env(o,vol,dur,when)}
 function noise(dur,vol,f,type,when=0){if(!ac||vol<.005)return;const s=ac.createBufferSource();s.buffer=noiseBuf;s.loop=true;env(s,vol,dur,when,f,type)}
 const near=(p,r=30)=>cl(1-dist(P,p)/r,0,1);
 const snd={
@@ -780,21 +782,33 @@ function animals(dt){
     else{a.wait=0;if(d>40||dead){a.chase=false;a.calm=6}else if(d<1.6){v=0;if(a.bite<=0){a.bite=1.2;hp=Math.max(0,hp-22);hurt=1;snd.roar(.8);snd.hurt();if(!hp)dead=.01}}}}
    if(!a.chase&&a.t<=0){a.t=3+R()*5;a.dir+=(R()-.5)*2.5;if(!safe&&a.calm<=0&&R()<.5)a.dir=Math.atan2(P.x-q.x,P.z-q.z)+(R()-.5);if(R()<.15)snd.roar(near(q,60)*.6)}
    q.x+=S(a.dir)*v*dt;q.z+=C(a.dir)*v*dt;q.y=hgt(q.x,q.z);
-   /* leão pode entrar na casa se houver brecha: sem bloqueio nas peças de madeira */
+   /* leão não atravessa paredes (respeita peças de madeira e casas) */
+   block(q,false);
    boxes.forEach(([x,z,w,d])=>{const i=q.x-x,k=q.z-z;if(Math.abs(i)<w&&Math.abs(k)<d){if(w-Math.abs(i)<d-Math.abs(k))q.x=x+Math.sign(i)*w;else q.z=z+Math.sign(k)*d;a.dir+=.5}});
   }
   const dNow=dist(P,q);
   if(!dead&&!safe&&dNow<1.6&&a.chase){a.bite=(a.bite||0)-dt;if(a.bite<=0){a.bite=1.2;hp=Math.max(0,hp-22);hurt=1;snd.roar(.8);snd.hurt();if(!hp)dead=.01}}
   a.g.rotation.y=a.dir;a.ph+=dt*(a.chase?4.8:1.1)*4;a.legs.forEach((l,i)=>l.rotation.x=S(a.ph+(i===1||i===2?PI:0))*.6)})}
 
-/* ---------- insetos ---------- */
-function newSwarm(){const g=new T.Group;for(let i=0;i<22;i++)E(.035,std2(i%3?0x151005:0xe0b000,{emissive:i%3?0:0x553300}),0,0,0,g);sc.add(g);const s={g,t:0};place_(s,15,30);swarms.push(s)}
-function insects(dt){swarms.forEach(s=>{const q=s.g.position,d=dist(P,q),fire=Math.hypot(q.x,q.z)<6;s.t+=dt;
+/* ---------- insetos (pernilongos à noite tiram 1 de vida de alguns players) ---------- */
+function newSwarm(){const g=new T.Group;for(let i=0;i<22;i++)E(.035,std2(i%3?0x151005:0xe0b000,{emissive:i%3?0:0x553300}),0,0,0,g);sc.add(g);const s={g,t:0,biteT:1.2+R()*2};place_(s,15,30);swarms.push(s)}
+function insects(dt){
+ if(!isNight)return;
+ swarms.forEach(s=>{const q=s.g.position,d=dist(P,q),fire=Math.hypot(q.x,q.z)<6;s.t+=dt;s.biteT-=dt;
  const a=safe||fire?Math.atan2(q.x-P.x,q.z-P.z):d<20?Math.atan2(P.x-q.x,P.z-q.z):s.t*.3;
  if(!(safe&&d>6)){q.x+=S(a)*1.8*dt;q.z+=C(a)*1.8*dt}q.y=hgt(q.x,q.z)+1.2;
  s.g.children.forEach((b,i)=>b.position.set(S(s.t*7+i*2)*.6,S(s.t*9+i*5)*.4,C(s.t*8+i*3)*.6));
  if(R()<dt*4)snd.buzz(near(q,14));
- if(!dead&&!safe&&d<1.1){hp=Math.max(0,hp-4*dt);hurt=Math.max(hurt,.5);if(!hp)dead=.01}})}
+ if(s.biteT<=0){s.biteT=2.2+R()*2.5;
+  const targets=[];
+  if(!dead&&!safe&&d<4.5)targets.push({id:myUid,self:true});
+  for(const k in others){const op=others[k].g.position;if(Math.hypot(op.x-q.x,op.z-q.z)<4.5)targets.push({id:k,self:false})}
+  if(targets.length){
+   const pick=targets[(R()*targets.length)|0];
+   if(pick.self){hp=Math.max(0,hp-1);hurt=Math.max(hurt,.35);snd.hurt();if(!hp)dead=.01}
+   else if(room)root.child(room+'/h/'+pick.id).push('bite');
+  }
+ }})}
 
 /* ---------- dia e noite: 210 s de dia, 180 s de noite ---------- */
 const hemi=sc.children.find(o=>o.isHemisphereLight),fogDay=sc.fog.color.clone(),fogNight=new T.Color(0x0a0e1e);
@@ -807,7 +821,7 @@ function sky_(dt){
  night=cl(night+(isNight?1:-1)*dt/15,0,1);
  sun.intensity=2.2*(1-.9*night);if(hemi)hemi.intensity=.45-.2*night;sc.fog.color.copy(fogDay).lerp(fogNight,night);
  dark.style.opacity=night*.45;starM.opacity=night;stars.position.copy(cam.position);
- if(isNight&&!was){aviso('Anoiteceu. Cuidado com os leões!');if(isHost())for(let i=0;i<3;i++)newLion();newSwarm();newSwarm();snd.roar(.6)}
+ if(isNight&&!was){aviso('Anoiteceu. Cuidado com os leões e pernilongos!');if(isHost())for(let i=0;i<3;i++)newLion();newSwarm();newSwarm();snd.roar(.6)}
  if(!isNight&&was){aviso('Amanheceu.');lions.splice(0).forEach(a=>sc.remove(a.g));if(room&&isHost())root.child(room+'/lions').remove().catch(()=>{});swarms.splice(0).forEach(s=>sc.remove(s.g))}
  if(R()<dt*(isNight?1.2:.35))isNight?snd.cricket():snd.bird()}
 
@@ -862,8 +876,6 @@ net=function(dt){
  const left=Math.ceil((isNight?390:210)-clock);
  hud.textContent=(isNight?'🌙 Noite ':'☀️ Dia ')+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'  🍗 '+Math.round(food)+'%'+(safe?'  🏠 Protegido':'')};
 
-/* Modo Leve continua com todas as árvores */
-const oldLite=applyLite;applyLite=function(on){oldLite(on);trunk.count=crown.count=trees.length};
 for(let i=0;i<7;i++)newPig();refresh();
 })();
 </script></body></html>
