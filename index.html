@@ -2,8 +2,7 @@
 <meta name="claude:search" content="Jogo 3D de mundo aberto em terceira pessoa ao entardecer, com quatro casas, um lago e uma fogueira que causa dano. Controles por joystick, pular e agachar.">
 <style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#141b2d;font:600 15px system-ui;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block;position:fixed;inset:0;z-index:0;opacity:1;visibility:visible}
 div,button{position:fixed;box-sizing:border-box}#hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden}#hp div{position:static;height:100%;background:#e8553d}
-#joy{left:22px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:#fff2;border:2px solid #fff6}#knob{left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#fffb}
-button{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;background:#0005;color:#fff;font:inherit;right:20px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}#ag{right:108px}button.on{background:#e8a33dcc}
+#joy{left:22px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:#fff2;border:2px solid #fff6}#knob{left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#fffb}button{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;background:#0005;color:#fff;font:inherit;right:20px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}#ag{right:108px}button.on{background:#e8a33dcc}
 #dmg{inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #c0180a;opacity:0}#fim{inset:0;background:#000b;display:none;place-content:center;text-align:center}#fim button{position:static;width:200px;height:52px;border-radius:12px;margin-top:14px}
 #errModal{display:none;position:fixed;inset:16px;z-index:30;background:#0b1020f5;border:1px solid #fff3;border-radius:14px;padding:12px;flex-direction:column;gap:8px;box-shadow:0 12px 40px #000a}
 #errHead{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
@@ -18,6 +17,7 @@ button{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;backgroun
 .authRow{display:flex;gap:8px}
 #lob .authRow button{height:40px;margin:0;font-size:13px;background:#1e56a0}
 #lob #btnCriarConta{background:#197d4d}
+#lob #btnSairConta{background:#6b2323;height:36px;font-size:12px}
 #authMsg{font-size:12px;color:#ffd27a;min-height:16px;text-align:center}
 #avatarModal{display:none;position:fixed;inset:12px;z-index:28;background:#0a1020fa;border:1px solid #fff3;border-radius:16px;padding:14px;flex-direction:column;gap:10px;box-shadow:0 16px 48px #000d}
 #avatarModal *{position:static}
@@ -180,11 +180,9 @@ let lite=false,avT;
 const aviso=m=>{const el=$('av');if(!el)return;el.textContent=m;clearTimeout(avT);avT=setTimeout(()=>{el.textContent=''},4000)};
 const ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.setSize(innerWidth,innerHeight);ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;document.body.prepend(ren.domElement);
 const sc=new T.Scene,cam=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,2500);sc.fog=new T.FogExp2(0x9a7a80,.0045);
-/* ruído procedural */
 const hs=(x,y)=>{const n=S(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
 function ns(x,y){const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g),L=T.MathUtils.lerp;return L(L(hs(i,j),hs(i+1,j),u),L(hs(i,j+1),hs(i+1,j+1),u),v)}
 const fbm=(x,y)=>ns(x,y)*.55+ns(x*2.1,y*2.1)*.3+ns(x*4.3,y*4.3)*.15;
-/* texturas */
 function mat(c1,c2,rep,str,freq,brick){const N=256,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c},cs=[mk(),mk(),mk()],d=cs.map(c=>c.getContext('2d').createImageData(N,N)),H=new Float32Array(N*N),a=new T.Color(c1),b=new T.Color(c2);
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){let h=fbm(x/N*freq,y/N*freq);if(brick&&(y%32<3||(x+(y/32&1)*32)%64<3))h=0;H[y*N+x]=h}
 const g=(x,y)=>H[((y+N)%N)*N+(x+N)%N];
@@ -192,7 +190,6 @@ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=(y*N+x)*4,h=g(x,y),n=V((g(x-1,y
 d[0].data.set([c.r*255,c.g*255,c.b*255,255],i);d[1].data.set([n.x*127+128,n.y*127+128,n.z*127+128,255],i);d[2].data.set([r,r,r,255],i)}
 const t=cs.map((c,k)=>{c.getContext('2d').putImageData(d[k],0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;if(!k)t.encoding=T.sRGBEncoding;return t});
 return new T.MeshStandardMaterial({map:t[0],normalMap:t[1],roughnessMap:t[2]})}
-/* céu HDR */
 const sunD=V(-.6,.22,.75).normalize();
 const sky=new T.Mesh(new T.SphereGeometry(1500,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{s:{value:sunD},t:{value:0}},
 vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -200,7 +197,6 @@ fragmentShader:'uniform vec3 s;uniform float t;varying vec3 d;float h(vec2 p){re
 sc.add(sky);{const e=new T.Scene;e.add(sky.clone());sc.environment=new T.PMREMGenerator(ren).fromScene(e,0,1,2000).texture}
 sc.add(new T.HemisphereLight(0x8fa4e0,0x4a3522,.45));
 const sun=new T.DirectionalLight(0xffb070,2.2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;sun.shadow.normalBias=.04;Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,far:150});sc.add(sun,sun.target);
-/* terreno e lagoas */
 const lx=16,lz=10,lr=8;
 const ponds=[{x:lx,z:lz,r:lr,y:-.35},{x:85,z:-45,r:10},{x:108,z:-28,r:7},{x:68,z:-64,r:8.5},{x:-120,z:95,r:11},{x:-98,z:118,r:7.5},{x:-145,z:78,r:9},{x:190,z:165,r:12},{x:215,z:145,r:8},{x:-210,z:-170,r:10}];
 function pondFactor(x,z){let best=0;for(let i=0;i<ponds.length;i++){const p=ponds[i],d=Math.hypot(x-p.x,z-p.z);if(d<p.r+4)best=Math.max(best,cl((p.r+2-d)/3,0,1))}return best}
@@ -236,8 +232,7 @@ const wind={value:0},gm=new T.MeshStandardMaterial({color:0x7d8c35,side:T.Double
 const gr=(d,x,z)=>{d.position.set(x,hgt(x,z),z);d.scale.setScalar(.6+R()*.6);d.rotation.y=R()*7};gr.near=1;const grass=inst(tuft,gm,9000,gr);
 const rk=new T.IcosahedronGeometry(.6,3),rp=rk.attributes.position;for(let i=0;i<rp.count;i++){const v=V().fromBufferAttribute(rp,i),n=.65+fbm(v.x*3+v.z,v.y*3)*.7;rp.setXYZ(i,v.x*n,v.y*n,v.z*n)}rk.computeVertexNormals();
 const rocks=inst(rk,mat(0x45413c,0x99928a,2,8,20),500,(d,x,z)=>{d.position.set(x,hgt(x,z),z);d.scale.set(1+R(),R()*.7+.4,1+R());d.rotation.y=R()*7});rocks.castShadow=true;
-/* casas */
-const E=(r,m,x,y,z,p,sx=1,sy=1,sz=1)=>{const o=M(new T.SphereGeometry(r,20,14),m,x,y,z,p);o.scale.set(sx,sy,sz);return o};
+const E=(r,m,x,y,z,p,sx=1,sy=1,sz=1)=>{const o=sh(new T.Mesh(new T.SphereGeometry(r,20,14),m),p);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o};
 const dk=new T.MeshStandardMaterial({color:0xb08a40,metalness:.8,roughness:.35});const wall=mat(0x7a4a32,0xc08a62,2,5,18,1),roof=mat(0x3a1c18,0x8a3a28,3,7,16,1),wood=mat(0x2e1c10,0x70482a,1,5,30),glow=new T.MeshStandardMaterial({color:0x331800,emissive:0xffa640,emissiveIntensity:2.2}),boxes=[];
 const stone=mat(0x4a4640,0x8f877c,2,8,14,1),B=(w,h,d,m,x,y,z,p)=>M(new T.BoxGeometry(w,h,d),m,x,y,z,p);
 const doors=[],houses=[];const tri=new T.ShapeGeometry(new T.Shape([[-2.5,0],[2.5,0],[0,1.8]].map(a=>new T.Vector2(...a))));
@@ -249,7 +244,6 @@ B(1.7,.18,.7,stone,0,.09,2.95,g);
 [-1.95,1.95].forEach(a=>{B(1,.9,.06,glow,a,1.7,2.5,g);B(.05,.9,.08,wood,a,1.7,2.55,g);B(1,.05,.08,wood,a,1.7,2.55,g);[-.5,.5].forEach(b=>{B(.1,1,.14,wood,a+b,1.7,2.55,g);B(.38,.95,.07,wood,a+b*1.75,1.7,2.55,g)});B(1.15,.1,.2,wood,a,2.18,2.56,g);B(1.2,.1,.28,stone,a,1.2,2.6,g)});
 B(.65,2.4,.65,stone,1.8,4.4,-1,g);B(.85,.14,.85,stone,1.8,5.65,-1,g);
 const s=Math.abs(S(g.rotation.y))>.7;boxes.push([x,z,s?2.8:3.3,s?3.3:2.8])});
-/* fogueira */
 for(let i=0;i<11;i++)M(new T.DodecahedronGeometry(.22),wall,C(i*.571)*.9,.1,S(i*.571)*.9);
 for(let i=0;i<6;i++){const l=M(new T.CylinderGeometry(.09,.11,1.2,7),wood,C(i*1.05)*.25,.35,S(i*1.05)*.25);l.rotation.set(-S(i*1.05)*.9,0,C(i*1.05)*.9)}
 const fl=new T.PointLight(0xff7a22,3,22,2);fl.position.set(0,1.3,0);fl.castShadow=true;fl.shadow.bias=-.004;sc.add(fl);
@@ -257,7 +251,6 @@ function parts(n,size,color,add,life,rad,up){const g=new T.BufferGeometry,p=new 
 const m=new T.PointsMaterial({size,map:new T.CanvasTexture(c),color,transparent:true,opacity:add?.8:.18,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending});const o=new T.Points(g,m);o.frustumCulled=false;sc.add(o);
 return dt=>{a.forEach((e,i)=>{e.t+=dt;if(e.t>life||e.x===undefined){e.t%=life;const an=R()*7,r=R()*rad;e.x=C(an)*r;e.z=S(an)*r;e.v=up*(.6+R()*.7)}const k=e.t/life;p.set([e.x*(add?1-k*.7:1+k*3)+S(e.t*5+i)*.1*k,.3+e.v*e.t,e.z*(add?1-k*.7:1+k*3)],i*3)});g.attributes.position.needsUpdate=true}}
 const fx=[parts(90,.75,new T.Color(3,.9,.15),1,.8,.45,1.7),parts(50,.35,new T.Color(4,2.2,.5),1,.5,.2,1.8),parts(40,.09,new T.Color(6,2,.3),1,2.5,.4,1.6),parts(40,1.4,0x777070,0,5,.3,1.1)];
-/* personagem */
 const std=(c,r)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:r});
 const skin=mat(0xb87556,0xd29a7c,2,1,48),dark=std(0x2a1a14,.4),lip=std(0x9a5048,.5),shirt=mat(0x1f5c78,0x2e7896,3,2,90),pants=mat(0x2a2c36,0x44475a,3,3,90);
 const J=(p,x,y,z)=>{const g=new T.Group;g.position.set(x,y,z);p.add(g);return g};
@@ -278,13 +271,11 @@ for(let i=0;i<5;i++)E(.008,std(0xe8e4da,.4),0,.12+i*.085,[.098,.108,.12,.13,.122
 M(new T.BoxGeometry(.06,.045,.015),dk,0,.02,.108,spine);
 arm.forEach(({a,e})=>{M(new T.CylinderGeometry(.054,.054,.035,16),shirt,0,-.17,0,a);E(.046,skin,0,0,0,e)});
 leg.forEach(({k})=>M(new T.CylinderGeometry(.054,.054,.04,16),pants,0,-.37,0,k));
-/* água: calça molhada e respingos */
 const uW={value:0},uL={value:0};let wetH=0;
 pants.onBeforeCompile=shirt.onBeforeCompile=s=>{s.uniforms.uW=uW;s.uniforms.uL=uL;s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=(modelMatrix*vec4(transformed,1.)).xyz;');s.fragmentShader='uniform float uW,uL;varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat wm=uW*(1.-smoothstep(-.03,.03,wp.y-uL-sin(wp.x*37.)*.025-sin(wp.z*53.)*.02));diffuseColor.rgb*=1.-.7*wm;').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.15,wm);')};
 let quake=0,rt=0;const ND=1400,dg=new T.BufferGeometry,dp=new Float32Array(ND*3).fill(-99),drops=[...Array(ND)].map(()=>({l:0,x:0,y:-99,z:0,a:0,b:0,c:0}));dg.setAttribute('position',new T.BufferAttribute(dp,3));
 const dm=new T.Points(dg,new T.PointsMaterial({color:0xcfeaff,size:.07,transparent:true,opacity:.85,depthWrite:false}));dm.frustumCulled=false;sc.add(dm);let di=0;
 function splash(x,z,n,f){if(lite)return;for(let i=0;i<n;i++){const d=drops[di++%ND],a=R()*7,v=(.3+R())*f;Object.assign(d,{l:2,x:x+C(a)*.12,y:-.32,z:z+S(a)*.12,a:C(a)*v,b:1+R()*2*f,c:S(a)*v})}}
-/* controles */
 let jx=0,jy=0,jid,cid,px,py,yaw=0,pit=.28,crouch=0,vy=0,air=0,hp=100,dead=0,ph=0,cw=0,sp=0,hurt=0;const keys={};
 const joy=$('joy'),knob=$('knob');function mv(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jy=-y;knob.style.transform='translate('+(x*35)+'px,'+(y*35)+'px)'}
 joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);mv(e)};joy.onpointermove=e=>{if(e.pointerId===jid)mv(e)};joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;knob.style.transform=''};
@@ -292,7 +283,6 @@ const cv=ren.domElement;cv.onpointerdown=e=>{cid=e.pointerId;px=e.clientX;py=e.c
 const jump=()=>{if(!air&&!dead){vy=4.6;air=1;crouch=0;$('ag').className=''}},duck=()=>{crouch^=1;$('ag').className=crouch?'on':''};$('pu').onpointerdown=jump;$('ag').onpointerdown=duck;
 onkeydown=e=>{keys[e.code]=1;if(e.code==='Space')jump();if(e.code==='KeyC'&&!e.repeat)duck()};onkeyup=e=>keys[e.code]=0;
 const spawn=()=>{man.position.set(3,0,4.5);man.rotation.set(0,-2.5,0);yaw=-2.5;hp=100;dead=0;vy=air=0;wetH=0;uW.value=0;$('fim').style.display='none'};$('re').onclick=spawn;spawn();
-/* multiplayer */
 man.rotation.order='YXZ';
 const wetF=pants.onBeforeCompile,mk=(w,l)=>sh=>{wetF({uniforms:sh.uniforms,get vertexShader(){return sh.vertexShader},set vertexShader(v){sh.vertexShader=v},get fragmentShader(){return sh.fragmentShader},set fragmentShader(v){sh.fragmentShader=v}});sh.uniforms.uW=w;sh.uniforms.uL=l};
 const headM=skin.clone(),handM=skin.clone(),footM=skin.clone();
@@ -314,7 +304,6 @@ $('tc').onclick=()=>{const d=document,e=d.documentElement;d.fullscreenElement?d.
 const inp=$('txt');$('ch').onclick=()=>{inp.style.display='block';inp.focus()};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){const v=inp.value.trim();if(v){if(v==='/log'){if(window.__errLog)window.__errLog.open()}else if(v==='/log clear'){if(window.__errLog){window.__errLog.clear();aviso('Logs limpos.')}}else{msg=v;mn++;bubT=5}}inp.value='';inp.style.display='none';inp.blur()}};
 addEventListener('keydown',e=>{if(e.code==='KeyF')hit();if(e.code==='KeyK')doKick()});
 
-/* pós */
 let comp=null,fin=null;
 try{
  comp=new T.EffectComposer(ren,new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType}));
@@ -327,7 +316,6 @@ try{
 }catch(_){comp=null;fin=null}
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);if(comp){comp.setPixelRatio(ren.getPixelRatio());comp.setSize(innerWidth,innerHeight)}};
 
-/* Modo Leve (sem remover árvores) */
 const liteSw=$('liteSw');
 function applyLite(on){
   lite=on;liteSw.classList.toggle('on',on);
@@ -343,7 +331,6 @@ function applyLite(on){
 }
 liteSw.onclick=()=>applyLite(!lite);
 
-/* Lista + seta */
 let selectedTarget=null;
 const plist=$('plist'),plistOpen=$('plistOpen'),plistBody=$('plistBody'),arrowBox=$('arrowBox'),arrowIcon=$('arrowIcon'),arrowDist=$('arrowDist');
 $('plistClose').onclick=()=>{plist.style.display='none';plistOpen.style.display='block'};
@@ -356,7 +343,6 @@ function renderList(){
   entries.forEach((e,idx)=>{const div=document.createElement('div');div.className='pitem'+(selectedTarget===e.id?' sel':'');div.innerHTML='<span>#'+(idx+1)+' '+e.name+'</span><span>'+(e.self?'—':e.dist+'m')+'</span>';if(!e.self)div.onclick=()=>{selectedTarget=e.id;arrowBox.style.display='flex';renderList()};plistBody.append(div)});
 }
 
-/* Voice Chat WebRTC (STUN only, sem TURN) */
 let micOn=false,localStream=null;
 const peers={},remoteAudios={},iceQueues={},makingOffer={},lastSdp={},vcAttached={};
 const rtcCfg={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun2.l.google.com:19302'}]};
@@ -371,8 +357,7 @@ function ensurePeer(peerId){if(!room||!myUid||peerId===myUid)return peers[peerId
 function handleSdp(from,uid,sdp){if(!sdp||!sdp.type||!sdp.sdp)return;const sig=sdp.type+'|'+(sdp.ts||'')+'|'+sdp.sdp.length+'|'+(sdp.seq||'');if(lastSdp[from+'_'+uid]===sig)return;lastSdp[from+'_'+uid]=sig;const pc=ensurePeer(from),outRef=root.child(room+'/vc/'+from+'/'+uid);const desc=new RTCSessionDescription({type:sdp.type,sdp:sdp.sdp});const polite=String(uid)>String(from);(async()=>{try{if(desc.type==='offer'){const offerCollision=makingOffer[from]||pc.signalingState!=='stable';if(offerCollision&&!polite)return;if(offerCollision&&pc.signalingState==='have-local-offer'){await pc.setLocalDescription({type:'rollback'}).catch(()=>{})}await pc.setRemoteDescription(desc);attachStreamToPeer(pc);flushIce(from,pc);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);const seq=(lastSdp['out_'+uid+'_'+from]||0)+1;lastSdp['out_'+uid+'_'+from]=seq;await outRef.child('sdp').set(Object.assign({},pc.localDescription.toJSON(),{ts:Date.now(),seq}))}else if(desc.type==='answer'&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(desc);flushIce(from,pc)}}catch(e){if(window.__errLog)window.__errLog.push('SDP_HANDLE',from+': '+(e&&e.message||e))}})()}
 function attachVoiceSignals(uid){if(!room)return;const key=room+'_'+uid;if(vcAttached[key])return;vcAttached[key]=true;const inbox=root.child(room+'/vc/'+uid);const bindPeer=snap=>{const from=snap.key;if(!from||from===uid)return;ensurePeer(from);snap.child('sdp').ref.on('value',s=>handleSdp(from,uid,s.val()));snap.child('ice').ref.on('child_added',is=>{const c=is.val();if(!c)return;const pc=ensurePeer(from);iceQueues[from]=iceQueues[from]||[];iceQueues[from].push(c);flushIce(from,pc)})};inbox.on('child_added',bindPeer);inbox.on('child_changed',bindPeer)}
 
-/* Conta obrigatória + Moedas + Avatar (+50 itens) */
-let nick='',accKey='',coins=0,ownedItems=['default_hat'],equippedItems=[],isAdm=false,lastRooms={},accountLoggedIn=false;
+let nick='',accKey='',coins=0,ownedItems=['default_hat'],equippedItems=[],isAdm=false,lastRooms={},accountLoggedIn=false,autoAuthTried=false;
 const AV_ITEMS=(()=>{
   const list=[
     {id:'hat_normal',name:'Chapéu Normal',slot:'hat',price:10,color:0x8d5524,style:'cap'},
@@ -392,7 +377,6 @@ const AV_ITEMS=(()=>{
   return list;
 })();
 
-const avatarRig=new T.Group;
 const hatGroup=new T.Group;head.add(hatGroup);
 const faceGroup=new T.Group;head.add(faceGroup);
 const backGroup=new T.Group;spine.add(backGroup);
@@ -462,8 +446,7 @@ function playCoinFlyToAvatar(amount){
   }
 }
 
-/* Preview 3D do Avatar */
-let avRen,avScene,avCam,avClone,avAnimId;
+let avRen,avScene,avCam,avClone;
 function initAvatarPreview(){
   const c=$('avatarCanvas');if(!c||avRen)return;
   avRen=new T.WebGLRenderer({canvas:c,antialias:true,alpha:true});
@@ -474,7 +457,7 @@ function initAvatarPreview(){
   avClone=man.clone();avClone.position.set(0,0,0);avClone.rotation.set(0,.4,0);
   avScene.add(avClone);
   const loop=()=>{
-    avAnimId=requestAnimationFrame(loop);
+    requestAnimationFrame(loop);
     if($('avatarModal').style.display!=='flex')return;
     const w=c.clientWidth||220,h=c.clientHeight||220;
     if(avRen.domElement.width!==w||avRen.domElement.height!==h){avRen.setSize(w,h,false);avCam.aspect=w/h;avCam.updateProjectionMatrix()}
@@ -540,17 +523,35 @@ $('sair').onclick=()=>location.reload();
 const db=firebase.database(),root=db.ref('jogo'),accountsRef=root.child('contas'),others={};
 try{db.ref('.info/serverTimeOffset').on('value',q=>off=q.val()||0)}catch(_){}
 
+function applyAccountSession(u,data,passHash){
+  nick=data.nome||u;accKey=u.toLowerCase();
+  coins=Number(data.coins||0);
+  ownedItems=Array.isArray(data.ownedItems)&&data.ownedItems.length?data.ownedItems:['default_hat'];
+  equippedItems=Array.isArray(data.equippedItems)?data.equippedItems:[];
+  isAdm=(nick.toLowerCase()==='lorenzo');
+  accountLoggedIn=true;
+  localStorage.setItem('vf_user',nick);
+  if(passHash)localStorage.setItem('vf_pass_hash',passHash);
+  applyAvatarCosmetics();
+  lobby(lastRooms);
+}
+
 function lobby(all){
   lastRooms=all||{};
+  const prevUser=($('accUser')&&$('accUser').value)||localStorage.getItem('vf_user')||'';
+  const prevPass=($('accPass')&&$('accPass').value)||'';
   const L=$('lob');
   L.innerHTML=
-    '<h2 style="text-align:center">Vila da Fogueira<br><small>'+(accountLoggedIn?('Conta: '+nick+' · '+coins+' 🪙'+(isAdm?' (ADM)':'')):'Crie ou entre na conta para jogar')+'</small></h2>'+
-    '<div class="authBox">'+
-      '<input id="accUser" maxlength="20" placeholder="Nome da conta (ex: Lorenzo)">'+
-      '<input id="accPass" type="password" maxlength="32" placeholder="Senha">'+
-      '<div class="authRow"><button id="btnEntrarConta" type="button">Entrar</button><button id="btnCriarConta" type="button">Criar conta</button></div>'+
-      '<div id="authMsg"></div>'+
-    '</div>'+
+    '<h2 style="text-align:center">Vila da Fogueira<br><small>'+(accountLoggedIn?('Conta conectada: '+nick+' · '+coins+' 🪙'+(isAdm?' (ADM)':'')):'Crie ou entre na conta para jogar')+'</small></h2>'+
+    (accountLoggedIn
+      ? '<div class="authBox"><div style="text-align:center;font-size:13px">Sessão salva — atualizar a página não desconecta.</div><button id="btnSairConta" type="button">Desconectar conta</button><div id="authMsg"></div></div>'
+      : '<div class="authBox">'+
+          '<input id="accUser" type="text" inputmode="text" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="20" placeholder="Nome da conta (ex: Lorenzo)">'+
+          '<input id="accPass" type="password" autocomplete="current-password" maxlength="32" placeholder="Senha">'+
+          '<div class="authRow"><button id="btnEntrarConta" type="button">Entrar</button><button id="btnCriarConta" type="button">Criar conta</button></div>'+
+          '<div id="authMsg"></div>'+
+        '</div>'
+    )+
     '<button id="avatarOpenBtn" type="button" style="background:#5a2d82" '+(accountLoggedIn?'':'disabled')+'>Avatar ('+coins+' 🪙)</button>'+
     '<div id="roomList"></div>';
   $('avatarOpenBtn').onclick=openAvatarModal;
@@ -560,58 +561,80 @@ function lobby(all){
   ids.forEach(id=>{const n=Object.keys(alive((lastRooms[id]||{}).p)).length;if(n<10)full=false;const b=document.createElement('button');b.textContent='Servidor '+id.slice(1)+' — '+n+'/10 — '+(n<10?'Entrar':'Cheio');b.disabled=!accountLoggedIn||n>=10;b.onclick=()=>join(id);roomList.append(b)});
   if(full){const b=document.createElement('button');b.textContent='Criar servidor';b.disabled=!accountLoggedIn;b.onclick=()=>join('s'+Date.now()%1000000);roomList.append(b)}
 
-  const savedUser=localStorage.getItem('vf_user')||'';
-  if(savedUser&&!$('accUser').value)$('accUser').value=savedUser;
   const setAuthMsg=t=>{const m=$('authMsg');if(m)m.textContent=t};
-
-  const applyAccount=(u,data)=>{
-    nick=data.nome||u;accKey=u.toLowerCase();
-    coins=Number(data.coins||0);
-    ownedItems=Array.isArray(data.ownedItems)&&data.ownedItems.length?data.ownedItems:['default_hat'];
-    equippedItems=Array.isArray(data.equippedItems)?data.equippedItems:[];
-    isAdm=(nick.toLowerCase()==='lorenzo');
-    accountLoggedIn=true;
-    localStorage.setItem('vf_user',nick);
-    applyAvatarCosmetics();
-    lobby(lastRooms);
+  const sairBtn=$('btnSairConta');
+  if(sairBtn)sairBtn.onclick=()=>{
+    localStorage.removeItem('vf_user');localStorage.removeItem('vf_pass_hash');
+    accountLoggedIn=false;nick='';accKey='';coins=0;isAdm=false;
+    applyAvatarCosmetics();lobby(lastRooms);
   };
 
-  $('btnCriarConta').onclick=async()=>{
-    const u=($('accUser').value||'').trim(),p=($('accPass').value||'').trim();
+  const uInp=$('accUser'),pInp=$('accPass');
+  if(uInp){
+    uInp.type='text';uInp.removeAttribute('readonly');uInp.value=prevUser;
+    ['pointerdown','touchstart','mousedown','keydown'].forEach(ev=>uInp.addEventListener(ev,e=>e.stopPropagation(),ev==='touchstart'?{passive:true}:false));
+    uInp.addEventListener('focus',()=>{uInp.type='text'});
+  }
+  if(pInp){
+    pInp.type='password';pInp.removeAttribute('readonly');pInp.value=prevPass;
+    ['pointerdown','touchstart','mousedown','keydown'].forEach(ev=>pInp.addEventListener(ev,e=>e.stopPropagation(),ev==='touchstart'?{passive:true}:false));
+  }
+
+  const btnCriar=$('btnCriarConta'),btnEntrar=$('btnEntrarConta');
+  if(btnCriar)btnCriar.onclick=async()=>{
+    const u=(uInp.value||'').trim(),p=(pInp.value||'').trim();
     if(!u||!p)return setAuthMsg('Obrigatório preencher nome e senha.');
     if(semfb)return setAuthMsg('Sem conexão com o banco.');
-    const key=u.toLowerCase();
+    const key=u.toLowerCase(),phash=hashPass(p);
     try{
       const snap=await accountsRef.child(key).get();
       if(snap.exists())return setAuthMsg('Conta já existe. Clique em Entrar.');
-      const data={nome:u,hash:hashPass(p),coins:0,ownedItems:['default_hat'],equippedItems:[],criadoEm:Date.now()};
+      const data={nome:u,hash:phash,coins:0,ownedItems:['default_hat'],equippedItems:[],criadoEm:Date.now()};
       await accountsRef.child(key).set(data);
-      applyAccount(u,data);
+      applyAccountSession(u,data,phash);
       setAuthMsg('Conta criada! Servidores liberados.');
     }catch(e){setAuthMsg('Erro ao criar conta: '+(e&&e.message||e))}
   };
 
-  $('btnEntrarConta').onclick=async()=>{
-    const u=($('accUser').value||'').trim(),p=($('accPass').value||'').trim();
+  if(btnEntrar)btnEntrar.onclick=async()=>{
+    const u=(uInp.value||'').trim(),p=(pInp.value||'').trim();
     if(!u||!p)return setAuthMsg('Obrigatório preencher nome e senha.');
     if(semfb)return setAuthMsg('Sem conexão com o banco.');
-    const key=u.toLowerCase();
+    const key=u.toLowerCase(),phash=hashPass(p);
     try{
       const snap=await accountsRef.child(key).get();
       if(!snap.exists())return setAuthMsg('Conta não encontrada. Crie uma conta.');
       const data=snap.val()||{};
-      if(data.hash!==hashPass(p))return setAuthMsg('Senha incorreta.');
-      applyAccount(u,data);
+      if(data.hash!==phash)return setAuthMsg('Senha incorreta.');
+      applyAccountSession(u,data,phash);
       setAuthMsg('Logado como '+nick+'. Servidores liberados.');
     }catch(e){setAuthMsg('Erro ao entrar: '+(e&&e.message||e))}
   };
 }
 
+async function tryAutoLogin(){
+  if(autoAuthTried||accountLoggedIn||semfb)return;
+  autoAuthTried=true;
+  const savedUser=(localStorage.getItem('vf_user')||'').trim();
+  const savedHash=(localStorage.getItem('vf_pass_hash')||'').trim();
+  if(!savedUser||!savedHash)return;
+  try{
+    const snap=await accountsRef.child(savedUser.toLowerCase()).get();
+    if(!snap.exists())return;
+    const data=snap.val()||{};
+    if(data.hash===savedHash){
+      applyAccountSession(savedUser,data,savedHash);
+      const m=$('authMsg');if(m)m.textContent='Sessão restaurada: '+nick;
+    }
+  }catch(_){}
+}
+
 const onRooms=q=>lobby(q.val()||{});
 try{root.on('value',onRooms,e=>$('diag').textContent='Erro no Firebase: '+e.message)}catch(_){}
 lobby({});
+tryAutoLogin();
 const diag=t=>$('diag').textContent=t;
-if(!semfb){diag('Conectando ao Firebase…');let ok=false;try{db.ref('.info/connected').on('value',q=>{ok=!!q.val();diag(ok?(me?'':'Conectado. Crie ou entre na conta.'):'Sem conexão com o banco.')})}catch(_){}setTimeout(()=>{if(!ok)diag('Verifique sua conexão com o Firebase.')},8000)}
+if(!semfb){diag('Conectando ao Firebase…');let ok=false;try{db.ref('.info/connected').on('value',q=>{ok=!!q.val();if(ok)tryAutoLogin();diag(ok?(me?'':'Conectado. Crie ou entre na conta.'):'Sem conexão com o banco.')})}catch(_){}setTimeout(()=>{if(!ok)diag('Verifique sua conexão com o Firebase.')},8000)}
 async function join(id){
   if(!accountLoggedIn)return diag('Crie ou entre na conta primeiro!');
   diag('Entrando…');const lim=setTimeout(()=>diag('Servidor lento. Tente novamente.'),8000);const uid=root.push().key,pr=root.child(id+'/p'),ref=pr.child(uid),hr=root.child(id+'/h/'+uid);
@@ -750,7 +773,6 @@ function fell(d){const g=new T.Group;g.position.set(d.x,hgt(d.x,d.z),d.z);sc.add
 function chopTree(){let best=-1,bd=9;trees.forEach(([x,z,s],i)=>{const d=Math.hypot(x-P.x,z-P.z);if(d<.28*s+1.5&&d<bd&&Math.abs(ang(Math.atan2(x-P.x,z-P.z)-man.rotation.y))<1.2){best=i;bd=d}});if(best<0)return false;const[x,z,s]=trees[best];snd.chop();if(!cuts[best]){const y=1.1,r=(.28-.24*y/(7*s))*s,face=Math.atan2(P.x-x,P.z-z);cuts[best]=M(new T.CylinderGeometry(r*1.04,r*1.08,.18,14,1,true,face-1,2),cutM,x,hgt(x,z)-.1+y,z);aviso('Árvore cortada. Mais uma machadada!')}else{sc.remove(cuts[best]);delete cuts[best];[trunk,crown].forEach(m=>{m.setMatrixAt(best,zero);m.instanceMatrix.needsUpdate=true});trees[best]=[9e4,9e4,0];const l=Math.hypot(x-P.x,z-P.z)||1,d={x,z,s,dx:(x-P.x)/l,dz:(z-P.z)/l};fell(d);send(Object.assign({t:'f'},d));wood+=10;aviso('Madeira +10.');refresh()}return true}
 function crush(f){const L=7.5*f.s,hitAt=p=>{const u=cl((p.x-f.x)*f.dx+(p.z-f.z)*f.dz,0,L);return Math.hypot(p.x-f.x-f.dx*u,p.z-f.z-f.dz*u)<.9&&u>.5};if(!dead&&hitAt(P)&&!safe){hp=0;dead=.01;hurt=1;aviso('Uma árvore caiu em você!')}[...lions,...pigs].forEach(a=>{if(!a.dead&&hitAt(a.g.position))kill(a)})}
 
-/* Fogos de artifício e evento de Ano Novo */
 let bannerTimer=0,newYearBannerTimer=0,eventEndAt=0,spawnRocketT=0;
 function showGlobalBanner(who,text){
   const b=$('globalBanner');
@@ -824,7 +846,6 @@ function clearAllLionsLocal(){lions.splice(0).forEach(a=>sc.remove(a.g));lionsCl
 function attachLionListener(){if(!room||lionRoom===room)return;lionRoom=room;try{root.child(room+'/lions').on('value',q=>{if(isHost())return;const data=q.val()||{};for(let i=lions.length-1;i>=0;i--)if(!data[lions[i].id]){sc.remove(lions[i].g);lions.splice(i,1)}for(const id in data){const d=data[id];if(!d)continue;let a=lions.find(x=>x.id===id);if(!a){a=Object.assign({id},quad(0xc8913f,0x6e3f17,1.25),{hp:d.hp||3,dir:d.dir||0,t:0,ph:0,chase:false,wait:0,calm:0,bite:0,dead:0});a.g.position.set(d.x,d.y,d.z);lions.push(a)}a.hp=d.hp;a.dir=d.dir;a.chase=!!d.chase;a.g.position.lerp(V(d.x,d.y,d.z),.35);a.g.rotation.y=d.dir;if(d.dead&&!a.dead){a.dead=1;a.g.rotation.z=PI/2}}})}catch(_){}}
 function listen(){if(!room)return;attachLionListener();if(fxRoom===room)return;fxRoom=room;try{root.child(room+'/fx').on('child_added',q=>{const d=q.val();if(!d)return;if(d.u!==myUid){if(d.t==='f')fell(d);else if(d.t==='b')addPiece(d);else if(d.t==='rb')removePiece(d.id);else if(d.t==='lk'){const a=lions.find(x=>x.id===d.id);if(a&&!a.dead)kill(a,true)}else if(d.t==='fw')launchFirework(d.x,d.z)}if(d.t==='adm_aviso'){showGlobalBanner(d.by||'Lorenzo',d.msg||'')}else if(d.t==='adm_item'&&d.item==='fogos'){fogos+=d.qtd||3;refresh();aviso('Você recebeu Fogos de Ano Novo 🎆!')}else if(d.t==='adm_anonovo'){triggerNewYearEvent(d.dur||60)}else if(d.t==='adm_coins'){const amt=Math.max(1,Number(d.amount||0));coins+=amt;saveAccountData();playCoinFlyToAvatar(amt);aviso((d.by||'Lorenzo')+' te enviou '+amt+' moedas!')}else if(d.t==='adm_clear_lions'){clearAllLionsLocal();aviso('Todas as onças foram removidas nesta noite!')}})}catch(_){}}
 
-/* Eventos do Painel de ADM */
 $('admBtn').onclick=()=>{if(!isAdm)return;$('admPanel').style.display=$('admPanel').style.display==='flex'?'none':'flex'};
 $('admClose').onclick=()=>{$('admPanel').style.display='none'};
 $('admSendAviso').onclick=()=>{
