@@ -96,10 +96,17 @@ function rebuildTerrain(cx,cz){
 }
 rebuildTerrain(0,0);
 const WH=`uniform float t;uniform vec4 r[12];float fo;float H(vec2 p){float h=.018*sin(p.x*1.7+t*1.6)+.012*sin(p.y*2.9-t*2.1)+.008*sin((p.x+p.y)*4.7+t*3.);for(int i=0;i<12;i++){float a=t-r[i].z;if(a>0.&&a<4.){float d=distance(p,r[i].xy)-a*2.;float k=r[i].w*exp(-d*d*4.)*exp(-a*1.2);h+=.08*k*sin(d*11.);fo+=k*.25;}}return h;}`;
-const lago=new T.Reflector(new T.RingGeometry(.01,lr+1,96,48),{textureWidth:768,textureHeight:768,clipBias:.003,shader:{uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},t:{value:0},s:{value:sunD},r:{value:[...Array(12)].map(()=>new T.Vector4(0,0,-9,0))}},
-vertexShader:WH+'uniform mat4 textureMatrix;varying vec4 q;varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;vec3 v=position;v.z+=H(w.xz);q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}',
-fragmentShader:WH+`uniform sampler2D tDiffuse;uniform vec3 s;varying vec4 q;varying vec3 w;void main(){vec2 p=w.xz;float h=H(p),f0=fo;vec3 n=normalize(vec3(h-H(p+vec2(.05,0)),.05,h-H(p+vec2(0,.05))));n.xz+=.04*vec2(sin(p.x*9.+p.y*4.+t*4.),sin(p.y*11.-p.x*3.-t*3.5));n=normalize(n);vec3 v=normalize(cameraPosition-w);float F=.06+.94*pow(1.-max(dot(n,v),0.),4.);vec4 u=q;u.xy+=n.xz*u.w*.12;vec3 c=mix(vec3(.008,.06,.075),texture2DProj(tDiffuse,u).rgb,clamp(F+.25,0.,1.));c+=pow(max(dot(reflect(-v,n),s),0.),220.)*vec3(12,7,3);float d=distance(p,vec2(16,10));float foam=smoothstep(7.3,8.4,d)*smoothstep(.3,1.,sin(d*9.-t*2.+sin(p.x*3.)*2.+sin(p.y*4.)))+f0;c=mix(c,vec3(.75,.8,.85),clamp(foam,0.,.8));gl_FragColor=vec4(c,mix(.68,1.,F));}`}});
-lago.material.transparent=true;lago.rotation.x=-Math.PI/2;lago.position.set(lx,-.35,lz);sc.add(lago);
+const lagoUniforms={t:{value:0},r:[...Array(12)].map(()=>new T.Vector4(0,0,-9,0))};
+let lago;
+try{
+  lago=new T.Reflector(new T.RingGeometry(.01,lr+1,96,48),{textureWidth:512,textureHeight:512,clipBias:.003,shader:{uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},t:lagoUniforms.t,s:{value:sunD},r:{value:lagoUniforms.r}},
+  vertexShader:WH+'uniform mat4 textureMatrix;varying vec4 q;varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;vec3 v=position;v.z+=H(w.xz);q=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}',
+  fragmentShader:WH+`uniform sampler2D tDiffuse;uniform vec3 s;varying vec4 q;varying vec3 w;void main(){vec2 p=w.xz;float h=H(p),f0=fo;vec3 n=normalize(vec3(h-H(p+vec2(.05,0)),.05,h-H(p+vec2(0,.05))));n.xz+=.04*vec2(sin(p.x*9.+p.y*4.+t*4.),sin(p.y*11.-p.x*3.-t*3.5));n=normalize(n);vec3 v=normalize(cameraPosition-w);float F=.06+.94*pow(1.-max(dot(n,v),0.),4.);vec4 u=q;u.xy+=n.xz*u.w*.12;vec3 c=mix(vec3(.008,.06,.075),texture2DProj(tDiffuse,u).rgb,clamp(F+.25,0.,1.));c+=pow(max(dot(reflect(-v,n),s),0.),220.)*vec3(12,7,3);float d=distance(p,vec2(16,10));float foam=smoothstep(7.3,8.4,d)*smoothstep(.3,1.,sin(d*9.-t*2.+sin(p.x*3.)*2.+sin(p.y*4.)))+f0;c=mix(c,vec3(.75,.8,.85),clamp(foam,0.,.8));gl_FragColor=vec4(c,mix(.68,1.,F));}`}});
+  lago.material.transparent=true;
+}catch(_){
+  lago=new T.Mesh(new T.CircleGeometry(lr+1,48),new T.MeshStandardMaterial({color:0x144e63,roughness:.15,metalness:.3,transparent:true,opacity:.78}));
+}
+lago.rotation.x=-Math.PI/2;lago.position.set(lx,-.35,lz);sc.add(lago);
 const extraWaterMat=new T.MeshStandardMaterial({color:0x144e63,roughness:.12,metalness:.3,transparent:true,opacity:.78});
 const pondMeshes=[];
 ponds.slice(1).forEach(p=>{
@@ -108,7 +115,7 @@ ponds.slice(1).forEach(p=>{
   const m=new T.Mesh(new T.CircleGeometry(p.r,36).rotateX(-Math.PI/2),extraWaterMat);
   m.position.set(p.x,gy,p.z);sc.add(m);pondMeshes.push({m,p});
 });
-let t=0,ri=0;const rip=(x,z,k)=>lago.material.uniforms.r.value[ri++%12].set(x,z,t,k);
+let t=0,ri=0;const rip=(x,z,k)=>lagoUniforms.r[ri++%12].set(x,z,t,k);
 function inst(g,m,n,fn){const o=new T.InstancedMesh(g,m,n),d=new T.Object3D;for(let i=0;i<n;i++){let x,z;do{x=(R()-.5)*1100;z=(R()-.5)*1100}while(Math.hypot(x,z)<28);if(i<n/3&&fn.near){const a=R()*7,r=4+R()*40;x=C(a)*r;z=S(a)*r;if(Math.hypot(x-lx,z-lz)<lr+2)x-=30}fn(d,x,z,i);d.updateMatrix();o.setMatrixAt(i,d.matrix)}o.receiveShadow=true;sc.add(o);return o}
 const trees=[];for(let i=0;i<1400;i++){const a=R()*7,r=30+R()*R()*520;trees.push([C(a)*r,S(a)*r,.7+R()])}
 function mg(l){const a={position:[],normal:[],uv:[]},o=new T.Object3D;l.forEach(([g,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1])=>{const h=g.index?g.toNonIndexed():g.clone();o.position.set(x,y,z);o.rotation.set(rx,ry,rz,'YZX');o.scale.set(sx,sy,sz);o.updateMatrix();h.applyMatrix4(o.matrix);for(const k in a)for(const v of h.attributes[k].array)a[k].push(v)});const r=new T.BufferGeometry;for(const k in a)r.setAttribute(k,new T.Float32BufferAttribute(a[k],k=='uv'?2:3));return r}
@@ -523,7 +530,7 @@ const feet=wat&&p.y<-.3;
 if(feet){wetH=Math.max(wetH,Math.min(1.6,-.35-p.y+.2));uW.value=1;if(!dead&&sp>.3&&R()<dt*30){const o=R()<.5?.13:-.13;splash(p.x+C(man.rotation.y)*o,p.z-S(man.rotation.y)*o,7,.5+sp*.2)}}else{let shade=false;for(let k=1;k<13;k+=.7){const x=p.x-.62*k,z=p.z+.78*k;if(boxes.some(b=>Math.abs(x-b[0])<b[2]-.3&&Math.abs(z-b[1])<b[3]-.3)&&1+k*.23<4)shade=true}const near=Math.hypot(p.x,p.z)<3.5;uW.value=Math.max(0,uW.value-dt/(near?30:shade?600:120));if(!uW.value)wetH=0}
 if(wasAir&&!air&&feet){const k=cl(-fallV/4,.5,1.5);splash(p.x,p.z,450,2.6*k);splash(p.x,p.z,250,1.2);for(let i=0;i<3;i++)rip(p.x,p.z,2.5-i*.6);quake=.25;sn++;wetH=Math.max(wetH,1.3)}
 rt-=dt;if(feet&&rt<0){rip(p.x,p.z,sp>.3?.8:.2);rt=sp>.3?.22:1.2}
-lago.material.uniforms.t.value=t;
+lagoUniforms.t.value=t;
 uL.value=p.y+wetH;
 if(!lite){drops.forEach((d,i)=>{if(d.l>0){d.l-=dt;d.b-=9*dt;d.x+=d.a*dt;d.y+=d.b*dt;d.z+=d.c*dt;if(d.y<-.36)d.l=0}dp.set([d.x,d.l>0?d.y:-99,d.z],i*3)});dg.attributes.position.needsUpdate=true}
 const burn=!dead&&Math.hypot(p.x,p.z)<1.25&&p.y<1;if(burn){hp-=22*dt;hurt=1;if(hp<=0){hp=0;dead=.01}}hurt=Math.max(0,hurt-dt*2);
@@ -552,6 +559,7 @@ try{
 </script><script>
 /* Vila da Fogueira: modo sobrevivência. Só adiciona, não altera o código original. */
 (()=>{
+if(typeof man==='undefined'){const d=document.getElementById('diag');if(d&&!d.textContent)d.textContent='Cena 3D não iniciou antes do modo sobrevivência.';return}
 const PI=Math.PI,P=man.position,std2=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.85,...o});
 const ang=a=>Math.atan2(S(a),C(a)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 let item=null,wood=0,meat=0,food=100,weight=0,chop=0,struck=0,safe=false,rot=0,kind=0,radio=false,clock=0,night=0,isNight=false;
