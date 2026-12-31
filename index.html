@@ -61,29 +61,19 @@ vec2 p=v.xz/(y+.12)*2.+t*.01;float q=n(p)*.6+n(p*3.)*.3+n(p*9.)*.1;c=mix(c,vec3(
 sc.add(sky);{const e=new T.Scene;e.add(sky.clone());sc.environment=new T.PMREMGenerator(ren).fromScene(e,0,1,2000).texture}
 sc.add(new T.HemisphereLight(0x8fa4e0,0x4a3522,.45));
 const sun=new T.DirectionalLight(0xffb070,2.2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;sun.shadow.normalBias=.04;Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,far:150});sc.add(sun,sun.target);
-/* terreno gigante + múltiplas lagoas (mundo praticamente infinito) */
+/* terreno gigante + múltiplas lagoas coladas no solo (sem voar) */
 const lx=16,lz=10,lr=8;
 const ponds=[
-  {x:lx,z:lz,r:lr},
+  {x:lx,z:lz,r:lr,y:-.35},
   {x:85,z:-45,r:10},{x:108,z:-28,r:7},{x:68,z:-64,r:8.5},
   {x:-120,z:95,r:11},{x:-98,z:118,r:7.5},{x:-145,z:78,r:9},
   {x:190,z:165,r:12},{x:215,z:145,r:8},{x:-210,z:-170,r:10}
 ];
 function pondFactor(x,z){
-  const cell=360,gx=Math.floor(x/cell),gz=Math.floor(z/cell);
   let best=0;
   for(let i=0;i<ponds.length;i++){
     const p=ponds[i],d=Math.hypot(x-p.x,z-p.z);
     if(d<p.r+4)best=Math.max(best,cl((p.r+2-d)/3,0,1));
-  }
-  if(Math.abs(gx)+Math.abs(gz)>0){
-    const cx=(gx+.5)*cell,cz=(gz+.5)*cell;
-    for(let k=0;k<3;k++){
-      const ang=k*2.1+(gx*37+gz*91)*.13,rad=42+k*26;
-      const px=cx+C(ang)*rad,pz=cz+S(ang)*rad,pr=7+((k*5+Math.abs(gx+gz))%6);
-      const d=Math.hypot(x-px,z-pz);
-      if(d<pr+4)best=Math.max(best,cl((pr+2-d)/3,0,1));
-    }
   }
   return best;
 }
@@ -107,8 +97,10 @@ lago.material.transparent=true;lago.rotation.x=-Math.PI/2;lago.position.set(lx,-
 const extraWaterMat=new T.MeshStandardMaterial({color:0x144e63,roughness:.12,metalness:.3,transparent:true,opacity:.78});
 const pondMeshes=[];
 ponds.slice(1).forEach(p=>{
+  const gy=hgt(p.x,p.z)+.65;
+  p.y=gy;
   const m=new T.Mesh(new T.CircleGeometry(p.r,36).rotateX(-Math.PI/2),extraWaterMat);
-  m.position.set(p.x,-.35,p.z);sc.add(m);pondMeshes.push(m);
+  m.position.set(p.x,gy,p.z);sc.add(m);pondMeshes.push({m,p});
 });
 let ri=0;const rip=(x,z,k)=>lago.material.uniforms.r.value[ri++%12].set(x,z,t,k);
 function inst(g,m,n,fn){const o=new T.InstancedMesh(g,m,n),d=new T.Object3D;for(let i=0;i<n;i++){let x,z;do{x=(R()-.5)*1100;z=(R()-.5)*1100}while(Math.hypot(x,z)<28);if(i<n/3&&fn.near){const a=R()*7,r=4+R()*40;x=C(a)*r;z=S(a)*r;if(Math.hypot(x-lx,z-lz)<lr+2)x-=30}fn(d,x,z,i);d.updateMatrix();o.setMatrixAt(i,d.matrix)}o.receiveShadow=true;sc.add(o);return o}
@@ -251,10 +243,15 @@ function renderList(){
   });
 }
 
-/* Voice Chat WebRTC por proximidade (com fila ICE e negociação determinística) */
-let micOn=false,localStream=null,audioCtx=null;
+/* Voice Chat WebRTC por proximidade (sem AudioContext travando o áudio) */
+let micOn=false,localStream=null;
 const peers={},remoteAudios={},iceQueues={},makingOffer={};
 const rtcCfg={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+
+function unlockRemoteAudios(){
+  Object.values(remoteAudios).forEach(a=>{if(a&&a.srcObject)a.play().catch(()=>{})});
+}
+addEventListener('pointerdown',unlockRemoteAudios,{passive:true});
 
 function attachStreamToPeer(pc){
   if(!localStream)return;
@@ -267,16 +264,15 @@ function attachStreamToPeer(pc){
 async function setMic(on){
   if(on){
     try{
-      if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-      if(audioCtx.state==='suspended')await audioCtx.resume();
       localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
       micOn=true;$('micBtn').classList.add('on');
       if(me)me.update({mic:true});
       for(const k in others){
         const pc=ensurePeer(k);
         attachStreamToPeer(pc);
-        if(myUid&&myUid<k)await sendOffer(k,pc);
+        await sendOffer(k,pc);
       }
+      unlockRemoteAudios();
       aviso('Voice chat ligado!');
     }catch(e){
       micOn=false;$('micBtn').classList.remove('on');
@@ -327,20 +323,10 @@ function ensurePeer(peerId){
       aud=document.createElement('audio');
       aud.autoplay=true;aud.playsInline=true;aud.muted=false;
       document.body.append(aud);
-      let gain=null;
-      if(audioCtx){
-        try{
-          if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
-          const src=audioCtx.createMediaStreamSource(stream);
-          const g=audioCtx.createGain();
-          src.connect(g);g.connect(audioCtx.destination);
-          gain=g;
-        }catch(_){}
-      }
-      remoteAudios[peerId]={el:aud,gain};
+      remoteAudios[peerId]=aud;
     }
-    remoteAudios[peerId].el.srcObject=stream;
-    remoteAudios[peerId].el.play().catch(()=>{});
+    aud.srcObject=stream;
+    aud.play().catch(()=>{});
   };
   return pc;
 }
@@ -409,8 +395,8 @@ attachVoiceSignals(uid);
 db.ref('.info/connected').on('value',q=>{if(q.val()){ref.onDisconnect().remove();hr.onDisconnect().remove();last2=''}else $('st').textContent='Reconectando…'});
 setInterval(()=>{const a=Date.now();ref.update({n:nick,mic:micOn,ts:firebase.database.ServerValue.TIMESTAMP}).then(()=>{ping=Date.now()-a;$('st').textContent='Servidor '+id.slice(1)+' · '+(Object.keys(others).length+1)+'/10 · '+ping+' ms'}).catch(e=>$('st').textContent='Erro: '+e.message)},3000);
 hr.on('child_added',q=>{q.ref.remove();if(dead||ko>0)return;hits++;ko=3.2;hp=Math.max(0,hp-15);hurt=1;if(!hp)dead=.01});
-pr.on('value',q=>{const v=alive(q.val());for(const k in v){if(k===uid||!v[k].j)continue;let o=others[k];if(!o){const g=man.clone(),W={value:0},L={value:0},M2={};const c=(m,wet)=>{if(!M2[m.uuid]){const n=m.clone();if(wet){n.onBeforeCompile=mk(W,L);n.customProgramCacheKey=()=>'wet'}M2[m.uuid]=n}return M2[m.uuid]};g.traverse(n=>{const m=n.material;if(m===pants||m===shirt)n.material=c(m,1);else if(m===headM||m===handM||m===footM)n.material=c(m)});const list=[];g.traverse(n=>list.push(n));sc.add(g);o=aviso(v[k].n+' entrou');others[k]={n:v[k].n,g,W,L,j:ji.map(i=>list[i]),h:c(headM),a:c(handM),tag:tag(),d:v[k],sn:v[k].sn,mn:v[k].mn,bt:0,dr:0,kicks:0,rag:0,bruise:0};g.position.fromArray(v[k].x);const pc=ensurePeer(k);if(micOn&&uid<k)sendOffer(k,pc)}o.d=v[k];o.n=v[k].n}
-for(const k in others)if(!v[k]){aviso(others[k].n+' saiu');sc.remove(others[k].g);others[k].tag.remove();if(peers[k]){peers[k].close();delete peers[k]}if(remoteAudios[k]){remoteAudios[k].el.remove();delete remoteAudios[k]}delete others[k]}
+pr.on('value',q=>{const v=alive(q.val());for(const k in v){if(k===uid||!v[k].j)continue;let o=others[k];if(!o){const g=man.clone(),W={value:0},L={value:0},M2={};const c=(m,wet)=>{if(!M2[m.uuid]){const n=m.clone();if(wet){n.onBeforeCompile=mk(W,L);n.customProgramCacheKey=()=>'wet'}M2[m.uuid]=n}return M2[m.uuid]};g.traverse(n=>{const m=n.material;if(m===pants||m===shirt)n.material=c(m,1);else if(m===headM||m===handM||m===footM)n.material=c(m)});const list=[];g.traverse(n=>list.push(n));sc.add(g);o=aviso(v[k].n+' entrou');others[k]={n:v[k].n,g,W,L,j:ji.map(i=>list[i]),h:c(headM),a:c(handM),tag:tag(),d:v[k],sn:v[k].sn,mn:v[k].mn,bt:0,dr:0,kicks:0,rag:0,bruise:0};g.position.fromArray(v[k].x);const pc=ensurePeer(k);if(micOn)sendOffer(k,pc)}o.d=v[k];o.n=v[k].n}
+for(const k in others)if(!v[k]){aviso(others[k].n+' saiu');sc.remove(others[k].g);others[k].tag.remove();if(peers[k]){peers[k].close();delete peers[k]}if(remoteAudios[k]){remoteAudios[k].remove();delete remoteAudios[k]}delete others[k]}
 renderList()})}
 
 function net(dt){
@@ -461,7 +447,7 @@ o.W.value=d.w;o.L.value=q.y+d.wh;tint(o.h,0x6a2a7a,d.hi*.3+(o.bruise||0)*.5);tin
 if(d.sn!==o.sn){o.sn=d.sn;splash(q.x,q.z,450,2.6);rip(q.x,q.z,2.5)}
 o.dr-=dt;if(o.dr<0){o.dr=.35;if(q.y<-.3&&q.distanceTo(V(...d.x))>.1){splash(q.x,q.z,25,1.2);rip(q.x,q.z,.7)}if(d.hb>=.5)bleed(wp(o.j[6]).add(V(0,-.3,0)));if(d.hi>1)bleed(wp(o.j[2]).add(V(0,.13,.12)))}
 if(d.mn!==o.mn){o.mn=d.mn;o.bt=5}o.bt-=dt;show(o.tag,q,d.n,o.bt>0?d.m:'',!!d.mic);PP.value[n++%10].copy(q);
-const dist=man.position.distanceTo(q);const aud=remoteAudios[k];if(aud){const vol=d.mic?cl(1-(dist-4)/34,0,1):0;aud.el.volume=vol;if(aud.gain&&aud.gain.gain)aud.gain.gain.value=vol}}
+const dist=man.position.distanceTo(q);const aud=remoteAudios[k];if(aud){aud.volume=d.mic?cl(1-(dist-4)/45,0,1):0}}
 bubT-=dt;show(myTag,man.position,nick,bubT>0?msg:'',micOn);
 if(selectedTarget&&others[selectedTarget]){
   const tp=others[selectedTarget].g.position;
@@ -492,6 +478,7 @@ if(m>.05){const mx=S(yaw)*iy-C(yaw)*ix,mz=C(yaw)*iy+S(yaw)*ix,h=Math.atan2(mx,mz
 if(!dead){p.x+=S(man.rotation.y)*sp*dt;p.z+=C(man.rotation.y)*sp*dt}
 const txTile=Math.round(p.x/250)*250,tzTile=Math.round(p.z/250)*250;
 if(Math.abs(txTile-lastTileX)>=250||Math.abs(tzTile-lastTileZ)>=250){lastTileX=txTile;lastTileZ=tzTile;rebuildTerrain(txTile,tzTile)}
+pondMeshes.forEach(({m:wm,p:pd})=>{const gy=hgt(pd.x,pd.z)+.65;wm.position.y=gy;wm.visible=Math.hypot(p.x-pd.x,p.z-pd.z)<240});
 boxes.forEach(([x,z,w,d])=>{const a=p.x-x,b=p.z-z;if(Math.abs(a)<w&&Math.abs(b)<d){if(w-Math.abs(a)<d-Math.abs(b))p.x=x+Math.sign(a)*w;else p.z=z+Math.sign(b)*d}});
 const wasAir=air,fallV=vy,gy=hgt(p.x,p.z);vy-=12*dt;p.y+=vy*dt;if(p.y<=gy||(!air&&p.y-gy<.4)){p.y=gy;vy=0;air=0}
 const feet=wat&&p.y<-.3;
