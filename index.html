@@ -508,4 +508,240 @@ if(lite){ren.render(sc,cam)}else{
   cam.updateMatrixWorld();const s=V().copy(cam.position).addScaledVector(sunD,100).project(cam);fin.uniforms.sp.value.set(s.x*.5+.5,s.y*.5+.5);fin.uniforms.ray.value=s.z<1?cl(1.6-Math.hypot(s.x,s.y),0,1):0;
   comp.render();
 }});
+</script><script>
+/* Vila da Fogueira: modo sobrevivência. Só adiciona, não altera o código original. */
+(()=>{
+const PI=Math.PI,P=man.position,std2=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.85,...o});
+const ang=a=>Math.atan2(S(a),C(a)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+let item=null,wood=0,meat=0,food=100,weight=0,chop=0,struck=0,safe=false,rot=0,kind=0,radio=false,clock=0,night=0,isNight=false;
+const lions=[],pigs=[],falls=[],cuts={},pieces=[],swarms=[],timers=[];
+const later=(s,f)=>timers.push({s,f});
+
+/* ---------- sons (gerados no próprio aparelho) ---------- */
+let ac,master,noiseBuf;
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A;master=ac.createGain();master.gain.value=.5;master.connect(ac.destination);noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1}if(ac.state==='suspended')ac.resume()}
+addEventListener('pointerdown',audio,true);addEventListener('keydown',audio,true);
+function env(src,vol,dur,when,f,type){const g=ac.createGain(),t0=ac.currentTime+when;g.gain.setValueAtTime(.001,t0);g.gain.linearRampToValueAtTime(vol,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+dur);let n=src;if(f){const q=ac.createBiquadFilter();q.type=type||'lowpass';q.frequency.value=f;n.connect(q);n=q}n.connect(g);g.connect(master);src.start(t0);src.stop(t0+dur+.05)}
+function tone(f,f2,dur,vol,type='sine',when=0){if(!ac||vol<.005)return;const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime+when);o.frequency.exponentialRampToValueAtTime(f2,ac.currentTime+when+dur);env(o,vol,dur,when)}
+function noise(dur,vol,f,type,when=0){if(!ac||vol<.005)return;const s=ac.createBufferSource();s.buffer=noiseBuf;s.loop=true;env(s,vol,dur,when,f,type)}
+const near=(p,r=30)=>cl(1-dist(P,p)/r,0,1);
+const snd={
+ step:w=>w?noise(.22,.22,1400,'bandpass'):noise(.09,.16,500),
+ splash:()=>noise(.6,.5,1800,'bandpass'),
+ jump:()=>tone(180,360,.15,.12,'triangle'),land:()=>noise(.12,.3,300),
+ swing:()=>noise(.18,.18,2500,'highpass'),
+ chop:()=>{tone(160,60,.14,.6,'square');noise(.1,.5,1800)},
+ creak:v=>{for(let i=0;i<5;i++)tone(120+R()*90,70,.3,.2*v,'sawtooth',i*.35)},
+ crash:v=>{noise(1.3,.9*v,500);tone(90,30,.8,.7*v)},
+ build:()=>{tone(220,110,.09,.4,'square');tone(260,130,.09,.4,'square',.14)},
+ eat:()=>{for(let i=0;i<3;i++)noise(.09,.35,900,'bandpass',i*.16)},
+ oink:v=>{tone(300,180,.12,.25*v,'sawtooth');tone(330,190,.14,.25*v,'sawtooth',.16)},
+ roar:v=>{tone(140,55,1.1,.55*v,'sawtooth');noise(1,.45*v,350)},
+ buzz:v=>tone(230+R()*40,250,.3,.12*v,'sawtooth'),
+ bird:()=>{for(let i=0;i<3;i++)tone(2200+R()*900,3200,.08,.06,'sine',i*.11)},
+ cricket:()=>{for(let i=0;i<4;i++)tone(4300,4300,.04,.035,'sine',i*.07)},
+ hurt:()=>tone(260,120,.2,.3,'square'),click:()=>tone(700,900,.05,.12)};
+
+/* ---------- interface ---------- */
+const css=document.createElement('style');css.textContent=`
+#inv{left:50%;transform:translateX(-50%);bottom:calc(206px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;z-index:7}
+#inv button{position:relative;right:auto;bottom:auto;width:54px;height:54px;border-radius:10px;padding:0;font-size:26px;background:#0008}
+#inv button.sel{background:#1e6fe0;border-color:#9cc8ff}#inv i{position:absolute;right:3px;bottom:1px;font:700 11px system-ui}
+.sv{width:64px;height:40px;border-radius:10px;font-size:12px;padding:0;right:12px;bottom:calc(266px + env(safe-area-inset-bottom,0px));display:none;z-index:7;touch-action:none}
+#bGirar{right:82px;font-size:20px}#bPeca{right:152px}
+#hud{left:50%;transform:translateX(-50%);top:calc(150px + env(safe-area-inset-top,0px));font-size:12px;pointer-events:none;white-space:nowrap;text-shadow:0 1px 3px #000;z-index:6}
+#noite{inset:0;pointer-events:none;background:#030720;opacity:0}`;document.head.append(css);
+const el=(tag,id,html,parent=document.body)=>{const e=document.createElement(tag);e.id=id;e.innerHTML=html;parent.append(e);return e};
+const dark=el('div','noite','');ren.domElement.after(dark);
+const hud=el('div','hud',''),inv=el('div','inv','');
+const axeSvg='<svg width="38" height="38" viewBox="0 0 40 40"><path d="M9 35L27 9" stroke="#a9713f" stroke-width="5" stroke-linecap="round"/><path d="M20 7q8-8 17 3-3 9-10 11l-2-7z" fill="#d5dbe1" stroke="#555" stroke-width="1.5"/></svg>';
+const slots={};
+[['machado',axeSvg],['madeira','🪵'],['carne','🍖'],['radio','📻']].forEach(([k,icon])=>{const b=el('button','s_'+k,icon+'<i></i>',inv);b.type='button';b.onpointerdown=()=>{item=item===k?null:k;snd.click();refresh()};slots[k]=b});
+const btn=(id,txt)=>{const b=el('button',id,txt);b.className='sv';b.type='button';return b};
+const bBuild=btn('bCons','Construir'),bTurn=btn('bGirar','↻'),bKind=btn('bPeca','Parede');
+function refresh(){
+ for(const k in slots)slots[k].classList.toggle('sel',item===k);
+ slots.madeira.lastChild.textContent='×'+wood;slots.carne.lastChild.textContent='×'+meat;slots.radio.lastChild.textContent=radio?'ON':'';
+ [bBuild,bTurn,bKind].forEach(b=>b.style.display=item==='madeira'?'block':'none');
+ $('so').textContent={machado:'Machado',carne:'Comer',radio:radio?'Desligar':'Ligar'}[item]||'Soco';
+}
+let dragX=null,turned=false;
+bTurn.onpointerdown=e=>{dragX=e.clientX;turned=false;bTurn.setPointerCapture(e.pointerId)};
+bTurn.onpointermove=e=>{if(dragX===null)return;const d=e.clientX-dragX;if(Math.abs(d)>18){rot+=Math.sign(d)*PI/12;dragX=e.clientX;turned=true;snd.click()}};
+bTurn.onpointerup=()=>{if(!turned){rot+=PI/2;snd.click()}dragX=null};bTurn.onpointercancel=()=>dragX=null;
+bKind.onpointerdown=()=>{kind=(kind+1)%3;bKind.textContent=['Parede','Porta','Teto'][kind];snd.click()};
+
+/* ---------- objetos na mão (ficam fora do boneco para não afetar o multiplayer) ---------- */
+const box=(w,h,d,m,x=0,y=0,z=0,p=sc)=>M(new T.BoxGeometry(w,h,d),m,x,y,z,p);
+const held={},metal=std2(0xc8ced4,{metalness:.8,roughness:.3});
+for(const k of ['machado','madeira','carne','radio']){held[k]=new T.Group;sc.add(held[k])}
+box(.05,.05,.7,wood_(),0,0,.25,held.machado);box(.04,.26,.16,metal,0,-.08,.55,held.machado);
+function wood_(){return std2(0x8a5a2e)}
+box(.12,.12,.55,wood_(),0,-.05,.05,held.madeira);
+E(.09,std2(0xc2554a),0,-.05,.05,held.carne,1,.8,1.3);
+box(.26,.16,.09,std2(0x333a45),0,-.1,0,held.radio);box(.01,.2,.01,metal,.09,.08,0,held.radio);
+
+/* ---------- construção ---------- */
+const plank=std2(0x9c6b3c),ghostM=new T.MeshBasicMaterial({color:0x66ccff,transparent:true,opacity:.35,depthWrite:false});
+function piece(k,m){const g=new T.Group;
+ if(k===0)for(let i=0;i<6;i++)box(2,.38,.12,m,0,.2+i*.4,0,g);
+ else if(k===1){[-.82,.82].forEach(x=>box(.36,2.4,.14,m,x,1.2,0,g));box(1.3,.35,.14,m,0,2.22,0,g)}
+ else box(2.15,.14,2.15,m,0,2.47,0,g);
+ return g}
+const ghosts=[0,1,2].map(k=>{const g=piece(k,ghostM);g.traverse(o=>o.castShadow=o.receiveShadow=false);g.visible=false;sc.add(g);return g});
+function spot(){
+ const far=kind===2?.4:1.8;let x=P.x+S(man.rotation.y)*far,z=P.z+C(man.rotation.y)*far,a=ang(rot),key=null;
+ const q=Math.round(a/(PI/2)),square=Math.abs(a-q*PI/2)<.01,cx=Math.floor(x/2),cz=Math.floor(z/2);
+ if(kind===2){x=cx*2+1;z=cz*2+1;key='r:'+cx+':'+cz}
+ else if(square){if(q&1){const i=Math.round(x/2);x=i*2;z=cz*2+1;key='v:'+i+':'+cz}else{const j=Math.round(z/2);x=cx*2+1;z=j*2;key='h:'+cx+':'+j}}
+ return{k:kind,x,z,a,y:hgt(x,z),key}}
+function addPiece(d){const m=plank.clone();m.transparent=true;const g=piece(d.k,m);g.position.set(d.x,d.y,d.z);g.rotation.y=d.a;sc.add(g);pieces.push({...d,g,m})}
+bBuild.onpointerdown=()=>{if(dead||ko>0)return;if(wood<1)return aviso('Sem madeira. Derrube uma árvore.');const d=spot();if(d.key&&pieces.some(p=>p.key===d.key))return aviso('Já tem peça aí.');wood--;addPiece(d);send({t:'b',...d},true);snd.build();refresh()};
+function sheltered(){
+ const start=[Math.floor(P.x/2),Math.floor(P.z/2)],has=new Set(pieces.map(p=>p.key)),seen=new Set([start+'']),q=[start];
+ while(q.length){const[x,z]=q.pop();if(!has.has('r:'+x+':'+z)||seen.size>25)return false;
+  [['v:'+x+':'+z,x-1,z],['v:'+(x+1)+':'+z,x+1,z],['h:'+x+':'+z,x,z-1],['h:'+x+':'+(z+1),x,z+1]].forEach(([e,a,b])=>{if(!has.has(e)&&!seen.has(a+','+b)){seen.add(a+','+b);q.push([a,b])}})}
+ return true}
+function block(pos,doorsToo){for(const w of pieces){if(w.k===2||(w.k===1&&!doorsToo))continue;const dx=pos.x-w.x,dz=pos.z-w.z,c=C(w.a),s=S(w.a),u=dx*c-dz*s,v=dx*s+dz*c;
+ if(Math.abs(u)<1.15&&Math.abs(v)<.32&&Math.abs(pos.y-w.y)<2.2){const nv=v<0?-.32:.32;pos.x+=s*(nv-v);pos.z+=c*(nv-v)}}}
+
+/* ---------- árvores ---------- */
+const cutM=std2(0xe8c48a,{side:T.DoubleSide}),zero=new T.Matrix4().makeScale(0,0,0);
+trunk.frustumCulled=crown.frustumCulled=false;
+function fell(d){
+ const g=new T.Group;g.position.set(d.x,hgt(d.x,d.z),d.z);sc.add(g);
+ const inner=new T.Group;inner.scale.setScalar(d.s);g.add(inner);
+ sh(new T.Mesh(trunk.geometry,trunk.material),inner);
+ const c=new T.InstancedMesh(crown.geometry,crown.material,1);c.setMatrixAt(0,new T.Matrix4());c.setColorAt(0,new T.Color().setHSL(.25,.25,.7));c.frustumCulled=false;inner.add(c);
+ falls.push({...d,g,t:0,a:0,v:0,down:false});snd.creak(near(d,50))}
+function chopTree(){
+ let best=-1,bd=9;trees.forEach(([x,z,s],i)=>{const d=Math.hypot(x-P.x,z-P.z);if(d<.28*s+1.5&&d<bd&&Math.abs(ang(Math.atan2(x-P.x,z-P.z)-man.rotation.y))<1.2){best=i;bd=d}});
+ if(best<0)return false;const[x,z,s]=trees[best];snd.chop();
+ if(!cuts[best]){const y=1.1,r=(.28-.24*y/(7*s))*s,face=Math.atan2(P.x-x,P.z-z);
+  cuts[best]=M(new T.CylinderGeometry(r*1.04,r*1.08,.18,14,1,true,face-1,2),cutM,x,hgt(x,z)-.1+y,z);aviso('Árvore cortada. Mais uma machadada!')}
+ else{sc.remove(cuts[best]);delete cuts[best];[trunk,crown].forEach(m=>{m.setMatrixAt(best,zero);m.instanceMatrix.needsUpdate=true});trees[best]=[9e4,9e4,0];
+  const l=Math.hypot(x-P.x,z-P.z)||1,d={x,z,s,dx:(x-P.x)/l,dz:(z-P.z)/l};fell(d);send({t:'f',...d});wood+=10;aviso('Madeira +10. Saia da frente!');refresh()}
+ return true}
+function crush(f){const L=7.5*f.s,hitAt=p=>{const u=cl((p.x-f.x)*f.dx+(p.z-f.z)*f.dz,0,L);return Math.hypot(p.x-f.x-f.dx*u,p.z-f.z-f.dz*u)<.9&&u>.5};
+ if(!dead&&hitAt(P)&&!safe){hp=0;dead=.01;hurt=1;aviso('Uma árvore caiu em você!')}
+ [...lions,...pigs].forEach(a=>{if(!a.dead&&hitAt(a.g.position))kill(a)})}
+
+/* ---------- multiplayer: árvores caindo e construções ---------- */
+let fxRoom=null;
+function send(o,keep){if(!room)return;try{const r=root.child(room+'/fx').push({...o,u:myUid},()=>{});if(keep)r.onDisconnect().remove();else later(8,()=>r.remove())}catch(e){}}
+function listen(){if(!room||fxRoom===room)return;fxRoom=room;root.child(room+'/fx').on('child_added',q=>{const d=q.val();if(!d||d.u===myUid)return;if(d.t==='f')fell(d);else if(d.t==='b')addPiece(d)})}
+
+/* ---------- animais ---------- */
+function quad(body,mane,sc_){
+ const g=new T.Group,m=std2(body),legs=[];
+ E(.42,m,0,.7,0,g,.85,.85,1.5);const h=new T.Group;h.position.set(0,.9,.68);g.add(h);
+ if(mane)E(.36,std2(mane),0,0,-.05,h,1,1,.7);E(.23,m,0,0,.12,h);E(.11,std2(mane?0xe8c796:0xd9808c),0,-.06,.32,h,1,.8,1);
+ [-1,1].forEach(a=>{E(.03,std2(0x111111),a*.09,.08,.31,h);E(.08,m,a*.17,.2,.08,h,1,1,.4)});
+ [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([a,b])=>{const l=new T.Group;l.position.set(a*.22,.55,b*.4);g.add(l);M(new T.CylinderGeometry(.09,.07,.55,8),m,0,-.27,0,l);legs.push(l)});
+ M(new T.CylinderGeometry(.025,.025,mane?.8:.25,6),m,0,.8,-.78,g).rotation.x=1;
+ g.scale.setScalar(sc_);sc.add(g);return{g,legs}}
+function place_(a,min,max){const an=R()*7,r=min+R()*(max-min),x=P.x+C(an)*r,z=P.z+S(an)*r;a.g.position.set(x,hgt(x,z),z)}
+function newPig(){const a={...quad(0xe79aa4,0,.75),hp:2,dir:R()*7,pig:1,t:0,ph:0};place_(a,10,35);pigs.push(a)}
+function newLion(){const a={...quad(0xc8913f,0x6e3f17,1.25),hp:3,dir:R()*7,t:0,ph:0,chase:false,wait:0,calm:0,bite:0};place_(a,28,55);lions.push(a)}
+function kill(a){a.dead=1;a.g.rotation.z=PI/2;a.g.position.y+=.3;
+ later(5,()=>{sc.remove(a.g);const l=a.pig?pigs:lions,i=l.indexOf(a);if(i<0)return;l.splice(i,1);if(a.pig)later(20,newPig);else if(isNight)newLion()})}
+function chopAnimal(){
+ const a=[...lions,...pigs].find(a=>!a.dead&&dist(P,a.g.position)<2.3&&Math.abs(ang(Math.atan2(a.g.position.x-P.x,a.g.position.z-P.z)-man.rotation.y))<1.3);
+ if(!a)return false;a.hp--;snd.chop();a.pig?snd.oink(1):snd.roar(.7);
+ box(.04,.05,.4,std2(0x7a0505),.34,.78,R()*.5-.25,a.g).rotation.x=.6;box(.04,.05,.4,std2(0x7a0505),-.34,.78,R()*.5-.25,a.g).rotation.x=.6;
+ bleed(V(a.g.position.x,a.g.position.y+.8,a.g.position.z));
+ if(a.hp<=0){kill(a);if(a.pig){meat++;aviso('Carne de porco +1');refresh()}else aviso('Leão abatido. Outro apareceu na floresta.')}
+ else if(!a.pig){a.chase=true;a.calm=0}
+ return true}
+function animals(dt){
+ [...pigs,...lions].forEach(a=>{if(a.dead)return;const q=a.g.position;let v=a.pig?.7:1.1;a.t-=dt;
+  if(!a.pig){a.calm-=dt;a.bite-=dt;const d=dist(P,q),to=Math.atan2(P.x-q.x,P.z-q.z);
+   if(!a.chase&&!dead&&!safe&&a.calm<=0&&d<22&&Math.abs(ang(to-a.dir))<.9){a.chase=true;snd.roar(near(q)+.2)}
+   if(a.chase){a.dir=to;v=4.8;
+    if(safe){v=d>3?2:0;a.wait+=dt;if(a.wait>4){a.chase=false;a.calm=25;a.dir=to+PI;a.t=8;a.wait=0}}
+    else{a.wait=0;if(d>40||dead){a.chase=false;a.calm=6}else if(d<1.6){v=0;if(a.bite<=0){a.bite=1.2;hp=Math.max(0,hp-22);hurt=1;snd.roar(.8);snd.hurt();if(!hp)dead=.01}}}}}
+  if(!a.chase&&a.t<=0){a.t=3+R()*5;a.dir+=(R()-.5)*2.5;if(!a.pig&&!safe&&a.calm<=0&&R()<.5)a.dir=Math.atan2(P.x-q.x,P.z-q.z)+(R()-.5);if(a.pig&&R()<.5)snd.oink(near(q,15));if(!a.pig&&R()<.15)snd.roar(near(q,60)*.6)}
+  q.x+=S(a.dir)*v*dt;q.z+=C(a.dir)*v*dt;q.y=hgt(q.x,q.z);block(q,true);
+  boxes.forEach(([x,z,w,d])=>{const i=q.x-x,k=q.z-z;if(Math.abs(i)<w&&Math.abs(k)<d){if(w-Math.abs(i)<d-Math.abs(k))q.x=x+Math.sign(i)*w;else q.z=z+Math.sign(k)*d;a.dir+=.5}});
+  a.g.rotation.y=a.dir;a.ph+=dt*v*4;a.legs.forEach((l,i)=>l.rotation.x=S(a.ph+(i===1||i===2?PI:0))*(v?.6:0));
+  if(a.pig&&dist(P,q)>90)place_(a,20,40)})}
+
+/* ---------- insetos ---------- */
+function newSwarm(){const g=new T.Group;for(let i=0;i<22;i++)E(.035,std2(i%3?0x151005:0xe0b000,{emissive:i%3?0:0x553300}),0,0,0,g);sc.add(g);const s={g,t:0};place_(s,15,30);swarms.push(s)}
+function insects(dt){swarms.forEach(s=>{const q=s.g.position,d=dist(P,q),fire=Math.hypot(q.x,q.z)<6;s.t+=dt;
+ const a=safe||fire?Math.atan2(q.x-P.x,q.z-P.z):d<20?Math.atan2(P.x-q.x,P.z-q.z):s.t*.3;
+ if(!(safe&&d>6)){q.x+=S(a)*1.8*dt;q.z+=C(a)*1.8*dt}q.y=hgt(q.x,q.z)+1.2;
+ s.g.children.forEach((b,i)=>b.position.set(S(s.t*7+i*2)*.6,S(s.t*9+i*5)*.4,C(s.t*8+i*3)*.6));
+ if(R()<dt*4)snd.buzz(near(q,14));
+ if(!dead&&!safe&&d<1.1){hp=Math.max(0,hp-4*dt);hurt=Math.max(hurt,.5);if(!hp)dead=.01}})}
+
+/* ---------- dia e noite: 210 s de dia, 180 s de noite ---------- */
+const hemi=sc.children.find(o=>o.isHemisphereLight),fogDay=sc.fog.color.clone(),fogNight=new T.Color(0x0a0e1e);
+const sg=new T.BufferGeometry,sp_=new Float32Array(900);for(let i=0;i<300;i++){const a=R()*7,h=.1+R()*1.3;sp_.set([C(a)*C(h)*900,S(h)*900,S(a)*C(h)*900],i*3)}
+sg.setAttribute('position',new T.BufferAttribute(sp_,3));
+const starM=new T.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
+const stars=new T.Points(sg,starM);stars.frustumCulled=false;sc.add(stars);
+function sky_(dt){
+ clock=(clock+dt)%390;const was=isNight;isNight=clock>=210;
+ night=cl(night+(isNight?1:-1)*dt/15,0,1);
+ sun.intensity=2.2*(1-.9*night);if(hemi)hemi.intensity=.45-.2*night;sc.fog.color.copy(fogDay).lerp(fogNight,night);
+ dark.style.opacity=night*.45;starM.opacity=night;stars.position.copy(cam.position);
+ if(isNight&&!was){aviso('Anoiteceu. Cuidado com os leões!');for(let i=0;i<3;i++)newLion();newSwarm();newSwarm();snd.roar(.6)}
+ if(!isNight&&was){aviso('Amanheceu.');lions.splice(0).forEach(a=>sc.remove(a.g));swarms.splice(0).forEach(s=>sc.remove(s.g))}
+ if(R()<dt*(isNight?1.2:.35))isNight?snd.cricket():snd.bird()}
+
+/* ---------- machado, comida e rádio no botão de soco ---------- */
+const punchBtn=$('so').onpointerdown;
+function use(){
+ if(!item||item==='madeira')return false;
+ if(dead||ko>0)return true;
+ if(item==='machado'){if(!chop){chop=.001;struck=0;snd.swing()}}
+ else if(item==='carne'){if(!meat)aviso('Sem carne. Cace um porco.');else{meat--;if(food>75)weight=Math.min(1,weight+.25);else if(weight<0)weight=Math.min(0,weight+.3);food=Math.min(100,food+35);hp=Math.min(100,hp+30);snd.eat();refresh()}}
+ else{radio=!radio;snd.click();refresh()}
+ return true}
+$('so').onpointerdown=e=>{if(!use())punchBtn(e)};
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&item&&item!=='madeira'){e.stopPropagation();use()}},true);
+const respawn=$('re').onclick;$('re').onclick=e=>{respawn(e);food=100;weight=0;lions.forEach(a=>{a.chase=false;a.calm=15;place_(a,30,55)});refresh()};
+
+/* rádio: melodia e chiado */
+let note=0,noteT=0;const tune=[392,440,523,440,587,523,440,330];
+function radioPlay(dt){if(!radio)return;noteT-=dt;if(noteT>0)return;noteT=.28;const f=tune[note++%tune.length];tone(f,f,.26,.09,'triangle');if(!(note%4))tone(f/2,f/2,.5,.08,'sine');if(R()<.25)noise(.15,.04,3000,'highpass')}
+
+/* ---------- corpo magro / gordo ---------- */
+const parts_=[];[spine,hips,...arm.flatMap(a=>[a.a,a.e]),...leg.flatMap(l=>[l.h,l.k])].forEach(j=>j.children.forEach(o=>{if(o.isMesh)parts_.push({o,x:o.scale.x,z:o.scale.z,belly:j===spine||j===hips})}));
+function body(){parts_.forEach(({o,x,z,belly})=>{const f=1+weight*(weight>0?(belly?.6:.35):(belly?.3:.35));o.scale.x=x*f;o.scale.z=z*(1+(f-1)*(belly?1.4:1))})}
+
+/* ---------- ligação com o jogo ---------- */
+const oldNet=net;let lastStep=0,wasAir=0,lastSn=sn,fire=0;
+net=function(dt){
+ if(chop){chop+=dt;const u=chop/.55,a=u<.4?-2.7*(u/.4):-2.7+2.2*cl((u-.4)/.2,0,1);arm[1].a.rotation.set(a,0,.1);arm[1].e.rotation.x=-.3;spine.rotation.y=u<.4?.35:-.35;
+  if(chop>.3&&!struck){struck=1;if(!chopAnimal())chopTree()}if(chop>.55)chop=0}
+ oldNet(dt);
+ listen();block(P);safe=sheltered();
+ sky_(dt);animals(dt);insects(dt);radioPlay(dt);
+ for(let i=timers.length;i--;){timers[i].s-=dt;if(timers[i].s<=0)timers.splice(i,1)[0].f()}
+ for(const f of falls){if(f.down)continue;f.t+=dt;
+  if(f.t<2)f.a=S(f.t*7)*.04*f.t;else{f.v+=dt*(.25+f.a);f.a+=f.v*dt*1.6;if(f.a>=1.5){f.a=1.5;f.down=true;snd.crash(near(f,60));quake=Math.max(quake,near(f,20)*.3);crush(f);later(25,()=>{sc.remove(f.g);falls.splice(falls.indexOf(f),1)})}}
+  f.g.rotation.set(f.a*f.dz,0,-f.a*f.dx)}
+ if(!dead){food=Math.max(0,food-dt*100/480);
+  if(food<30)weight=Math.max(-1,weight-dt/150);else if(weight<0&&food>60)weight=Math.min(0,weight+dt/90);else if(weight>0)weight=Math.max(0,weight-dt/240);
+  if(!food){hp=Math.max(0,hp-dt);if(!hp)dead=.01}}
+ body();
+ if(dead&&item){item=null;refresh()}
+ man.updateMatrixWorld(true);
+ for(const k in held){const h=held[k];h.visible=item===k&&!dead;if(h.visible){arm[1].e.getWorldQuaternion(h.quaternion);h.position.set(0,-.31,0);arm[1].e.localToWorld(h.position)}}
+ const sp2=item==='madeira'&&!dead?spot():null;ghosts.forEach((g,i)=>{g.visible=!!sp2&&i===kind;if(g.visible){g.position.set(sp2.x,sp2.y,sp2.z);g.rotation.y=sp2.a}});
+ pieces.forEach(w=>w.m.opacity=dist(P,w)<3?(w.k===2?.25:.55):1);
+ const wet=P.y<-.3,n=Math.floor(ph/PI);if(n!==lastStep){lastStep=n;if(sp>.3&&!air)snd.step(wet)}
+ if(air&&!wasAir)snd.jump();if(!air&&wasAir)wet?snd.splash():snd.land();wasAir=air;
+ fire-=dt;if(fire<0){fire=.08+R()*.25;noise(.04,.25*near({x:0,z:0},12),2200,'highpass')}
+ if(punch&&punch<dt*1.5||kick&&kick<dt*1.5)snd.swing();
+ inv.style.display=dead?'none':'flex';
+ const left=Math.ceil((isNight?390:210)-clock);
+ hud.textContent=(isNight?'🌙 Noite ':'☀️ Dia ')+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'  🍗 '+Math.round(food)+'%'+(safe?'  🏠 Protegido':'')};
+
+/* Modo Leve continua com todas as árvores */
+const oldLite=applyLite;applyLite=function(on){oldLite(on);trunk.count=crown.count=trees.length};
+for(let i=0;i<7;i++)newPig();refresh();
+})();
 </script></body></html>
