@@ -1,6 +1,6 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Vila da Fogueira</title>
 <meta name="claude:search" content="Jogo 3D de mundo aberto em terceira pessoa ao entardecer, com quatro casas, um lago e uma fogueira que causa dano. Controles por joystick, pular e agachar.">
-<style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#141b2d;font:600 15px system-ui;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}
+<style>:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#141b2d;font:600 15px system-ui;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block;position:fixed;inset:0;z-index:0;opacity:1;visibility:visible}
 div,button{position:fixed;box-sizing:border-box}#hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden}#hp div{position:static;height:100%;background:#e8553d}
 #joy{left:22px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:#fff2;border:2px solid #fff6}#knob{left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#fffb}
 button{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;background:#0005;color:#fff;font:inherit;right:20px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}#ag{right:108px}button.on{background:#e8a33dcc}
@@ -411,7 +411,7 @@ if(!semfb){diag('Conectando ao Firebase…');let ok=false;db.ref('.info/connecte
 async function join(id){diag('Entrando…');const lim=setTimeout(()=>diag('O servidor não respondeu. Verifique a conexão e as regras do banco.'),8000);const uid=root.push().key,pr=root.child(id+'/p'),ref=pr.child(uid),hr=root.child(id+'/h/'+uid);
 try{const r=await pr.transaction(v=>{v=alive(v);if(Object.keys(v).length>=10)return;v[uid]={n:nick,ts:now(),mic:micOn};return v});if(!r.committed){clearTimeout(lim);return diag('Servidor cheio')}await ref.onDisconnect().remove();await hr.onDisconnect().remove();await root.child(id+'/vc/'+uid).onDisconnect().remove()}catch(e){clearTimeout(lim);return diag('Erro ao entrar: '+e.message)}
 clearTimeout(lim);diag('');
-root.off('value',onRooms);$('lob').style.display='none';me=ref;myUid=uid;room=id;$('sair').style.display='block';plistOpen.style.display='block';
+root.off('value',onRooms);$('lob').style.display='none';cv.style.display='block';cv.style.opacity='1';cv.style.visibility='visible';dispatchEvent(new Event('resize'));me=ref;myUid=uid;room=id;$('sair').style.display='block';plistOpen.style.display='block';
 attachVoiceSignals(uid);
 db.ref('.info/connected').on('value',q=>{if(q.val()){ref.onDisconnect().remove();hr.onDisconnect().remove();last2=''}else $('st').textContent='Reconectando…'});
 setInterval(()=>{const a=Date.now();ref.update({n:nick,mic:micOn,ts:firebase.database.ServerValue.TIMESTAMP}).then(()=>{ping=Date.now()-a;$('st').textContent='Servidor '+id.slice(1)+' · '+(Object.keys(others).length+1)+'/10 · '+ping+' ms'}).catch(e=>$('st').textContent='Erro: '+e.message)},3000);
@@ -524,10 +524,13 @@ net(dt);
 const tg=V(p.x,p.y+1.35-cw*.35,p.z),cp=V(-S(yaw)*C(pit),S(pit),-C(yaw)*C(pit)).multiplyScalar(4.2).add(tg);cp.y=Math.max(cp.y,hgt(cp.x,cp.z)+.3);quake=Math.max(0,quake-dt*.6);cam.position.copy(cp);cam.position.y+=S(t*55)*quake*.3;cam.lookAt(tg);
 sun.target.position.copy(p);sun.position.copy(p).addScaledVector(sunD,60);sky.position.copy(cam.position);sky.material.uniforms.t.value=t;
 wind.value=t;fl.intensity=2.6+ns(t*9,0)*1.6;if(!lite)fx.forEach(f=>f(dt));
-if(lite){ren.render(sc,cam)}else{
+try{
+ if(lite){ren.render(sc,cam)}else{
   fin.uniforms.vel.value.set(cl((yaw-ly)*.25,-.03,.03),cl((pit-lp)*.25,-.03,.03));ly=yaw;lp=pit;
   cam.updateMatrixWorld();const s=V().copy(cam.position).addScaledVector(sunD,100).project(cam);fin.uniforms.sp.value.set(s.x*.5+.5,s.y*.5+.5);fin.uniforms.ray.value=s.z<1?cl(1.6-Math.hypot(s.x,s.y),0,1):0;
   comp.render();
+ }
+}catch(_){ren.render(sc,cam)}
 }});
 </script><script>
 /* Vila da Fogueira: modo sobrevivência. Só adiciona, não altera o código original. */
