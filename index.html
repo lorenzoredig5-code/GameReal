@@ -273,14 +273,14 @@ try{
 }catch(_){comp=null;fin=null}
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);if(comp){comp.setPixelRatio(ren.getPixelRatio());comp.setSize(innerWidth,innerHeight)}};
 
-/* Modo Leve */
+/* Modo Leve (sem remover árvores) */
 const liteSw=$('liteSw');
 function applyLite(on){
   lite=on;liteSw.classList.toggle('on',on);
   ren.setPixelRatio(on?.45:Math.min(devicePixelRatio,1.5));
   ren.shadowMap.enabled=!on;sun.castShadow=!on;fl.castShadow=!on;
   trunk.castShadow=crown.castShadow=rocks.castShadow=!on;
-  grass.visible=!on;trunk.count=on?60:trees.length;crown.count=on?60:trees.length;rocks.count=on?20:500;
+  grass.visible=!on;rocks.count=on?20:500;
   lago.visible=!on;sc.fog.density=on?.012:.0045;dec.visible=!on;dm.visible=!on;
   sc.traverse(o=>{if(o.isPoints&&o!==dm)o.visible=!on});
   if(comp&&comp.passes[1])comp.passes[1].enabled=!on;
