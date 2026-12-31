@@ -4,7 +4,12 @@
 div,button{position:fixed;box-sizing:border-box}#hp{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:190px;height:14px;background:#0008;border-radius:7px;overflow:hidden}#hp div{position:static;height:100%;background:#e8553d}
 #joy{left:22px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:#fff2;border:2px solid #fff6}#knob{left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#fffb}
 button{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;background:#0005;color:#fff;font:inherit;right:20px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}#ag{right:108px}button.on{background:#e8a33dcc}
-#dmg{inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #c0180a;opacity:0}#fim{inset:0;background:#000b;display:none;place-content:center;text-align:center}#fim button{position:static;width:200px;height:52px;border-radius:12px;margin-top:14px}</style></head><body>
+#dmg{inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #c0180a;opacity:0}#fim{inset:0;background:#000b;display:none;place-content:center;text-align:center}#fim button{position:static;width:200px;height:52px;border-radius:12px;margin-top:14px}
+#errModal{display:none;position:fixed;inset:16px;z-index:30;background:#0b1020f5;border:1px solid #fff3;border-radius:14px;padding:12px;flex-direction:column;gap:8px;box-shadow:0 12px 40px #000a}
+#errHead{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+#errHead .acts{position:static;display:flex;gap:6px}
+#errModal button{position:static;width:auto;height:32px;border-radius:8px;padding:0 10px;font-size:12px;background:#1d2842}
+#errList{position:static;flex:1;overflow:auto;margin:0;padding:8px;background:#050811;border-radius:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffb4a2;white-space:pre-wrap;word-break:break-word}</style></head><body>
 <style>.b{width:auto;height:40px;border-radius:10px;padding:0 12px;bottom:auto;right:12px;top:calc(10px + env(safe-area-inset-top,0px))}.t{transform:translate(-50%,-100%);pointer-events:none;text-align:center;text-shadow:0 1px 3px #000;font-size:12px;white-space:nowrap}.t b{display:block;background:#fff;color:#111;text-shadow:none;border-radius:10px;padding:4px 8px;max-width:200px;white-space:normal}.t .mic{display:none;background:#19a95c;color:#fff;border-radius:999px;padding:1px 6px;margin-bottom:2px;font-size:11px}
 #lob{inset:0;background:#0d1322f2;overflow:auto;padding:20px;z-index:9}#lob *{position:static}#lob button{display:block;width:100%;max-width:360px;height:44px;border-radius:10px;margin:6px auto;right:auto}#so{right:20px;bottom:calc(166px + env(safe-area-inset-bottom,0px))}#chute{right:108px;bottom:calc(166px + env(safe-area-inset-bottom,0px))}#mao{display:none;transform:translate(-50%,-50%);right:auto;bottom:auto;background:#fffd;color:#000}#txt{display:none;left:12px;right:12px;top:110px;height:40px;font-size:16px}
 #liteWrap{position:fixed;left:14px;top:calc(78px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:8px;background:#0008;padding:6px 10px;border-radius:10px;border:1px solid #fff3;font-size:12px;z-index:8;pointer-events:auto}
@@ -23,11 +28,87 @@ button{width:76px;height:76px;border-radius:50%;border:2px solid #fff8;backgroun
 #arrowIcon{position:static;display:inline-block;font-size:18px;transition:transform .08s}
 #arrowDist{position:static}
 #hideArrow{position:static;width:auto;height:26px;border-radius:999px;padding:0 10px;font-size:12px;background:#c92a2a}</style>
-<button id="so">Soco</button><button id="chute">Chute</button><button id="mao">✋</button><button class="b" id="tc">Tela cheia</button><button class="b" id="ch" style="right:120px">Chat</button><input id="txt" maxlength="80" placeholder="Escreva e aperte Enter" style="position:fixed"><div id="liteWrap"><span>Modo Leve</span><button id="liteSw" type="button" aria-label="Modo Leve"></button></div><button id="micBtn" type="button" title="Voice Chat">🎤</button><button id="plistOpen" type="button">Jogadores</button><div id="plist"><div id="plistHead"><span>Jogadores</span><button id="plistClose" type="button">✕</button></div><div id="plistBody" style="position:static"></div></div><div id="arrowBox"><span id="arrowIcon">➤</span><span id="arrowDist">0m</span><button id="hideArrow" type="button">Esconder seta</button></div><div id="st" style="left:14px;top:calc(36px + env(safe-area-inset-top,0px));font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000"></div><div id="av" style="left:14px;top:calc(56px + env(safe-area-inset-top,0px));font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000"></div><button class="b" id="sair" style="top:calc(58px + env(safe-area-inset-top,0px));display:none">Sair</button><div id="diag" style="left:10px;right:10px;bottom:10px;z-index:10;text-align:center;font-size:13px;pointer-events:none;color:#ffd27a"></div><div id="lob"></div><div id="dmg"></div><div id="hp"><div></div></div><div id="joy"><div id="knob"></div></div><button id="ag">Agachar</button><button id="pu">Pular</button>
+<button id="so">Soco</button><button id="chute">Chute</button><button id="mao">✋</button><button class="b" id="tc">Tela cheia</button><button class="b" id="ch" style="right:120px">Chat</button><input id="txt" maxlength="80" placeholder="Escreva e aperte Enter (/log)" style="position:fixed"><div id="liteWrap"><span>Modo Leve</span><button id="liteSw" type="button" aria-label="Modo Leve"></button></div><button id="micBtn" type="button" title="Voice Chat">🎤</button><button id="plistOpen" type="button">Jogadores</button><div id="plist"><div id="plistHead"><span>Jogadores</span><button id="plistClose" type="button">✕</button></div><div id="plistBody" style="position:static"></div></div><div id="arrowBox"><span id="arrowIcon">➤</span><span id="arrowDist">0m</span><button id="hideArrow" type="button">Esconder seta</button></div><div id="st" style="left:14px;top:calc(36px + env(safe-area-inset-top,0px));font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000"></div><div id="av" style="left:14px;top:calc(56px + env(safe-area-inset-top,0px));font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000"></div><button class="b" id="sair" style="top:calc(58px + env(safe-area-inset-top,0px));display:none">Sair</button><div id="diag" style="left:10px;right:10px;bottom:10px;z-index:10;text-align:center;font-size:13px;pointer-events:none;color:#ffd27a"></div>
+<div id="errModal">
+  <div id="errHead">
+    <span id="errCount">Logs de erro (0)</span>
+    <div class="acts">
+      <button id="errCopy" type="button">Copiar</button>
+      <button id="errClear" type="button">Limpar</button>
+      <button id="errClose" type="button">Fechar</button>
+    </div>
+  </div>
+  <pre id="errList">Nenhum erro registrado.</pre>
+</div>
+<div id="lob"></div><div id="dmg"></div><div id="hp"><div></div></div><div id="joy"><div id="knob"></div></div><button id="ag">Agachar</button><button id="pu">Pular</button>
 <div id="fim"><h2>Você morreu</h2><button id="re">Renascer</button></div>
 <script>
-addEventListener('error',function(e){var d=document.getElementById('diag');if(d)d.textContent='Erro: '+(e.message||e.type)+' (linha '+(e.lineno||'?')+')'});
-addEventListener('unhandledrejection',function(e){var d=document.getElementById('diag');if(d)d.textContent='Falha: '+((e.reason&&e.reason.message)||e.reason||'promessa')});
+(function(){
+  var logs=[],maxLogs=120,lastSig='',lastAt=0;
+  function renderModal(){
+    var m=document.getElementById('errModal');
+    if(!m||m.style.display!=='flex')return;
+    var c=document.getElementById('errCount'),l=document.getElementById('errList');
+    if(c)c.textContent='Logs de erro ('+logs.length+')';
+    if(l)l.textContent=logs.length?logs.join('\n\n'):'Nenhum erro registrado.';
+  }
+  function pushErr(kind,msg,src,line,col){
+    try{
+      var text=String(msg||kind||'Erro desconhecido');
+      var loc=(src?src.split('/').pop():'')+(line?':'+line:'')+(col?':'+col:'');
+      var sig=kind+'|'+text+'|'+loc,now=Date.now();
+      if(sig===lastSig&&now-lastAt<1200)return;
+      lastSig=sig;lastAt=now;
+      var stamp=new Date(now).toTimeString().slice(0,8);
+      logs.push('['+stamp+'] '+kind+(loc?' ('+loc+')':'')+': '+text);
+      if(logs.length>maxLogs)logs.shift();
+      renderModal();
+    }catch(_){}
+  }
+  window.__errLog={
+    push:pushErr,
+    clear:function(){logs.length=0;renderModal()},
+    open:function(){var m=document.getElementById('errModal');if(m){m.style.display='flex';renderModal()}},
+    close:function(){var m=document.getElementById('errModal');if(m)m.style.display='none'}
+  };
+  addEventListener('error',function(e){
+    try{
+      if(e&&e.error===undefined&&e.target&&e.target!==window){
+        var tag=e.target.tagName||'recurso',url=e.target.src||e.target.href||'';
+        pushErr('RECURSO','Falha ao carregar '+tag+(url?' ('+url+')':''));
+        return;
+      }
+      var err=e&&e.error;
+      pushErr('ERRO',(err&&err.stack)||(e&&e.message)||(e&&e.type),e&&e.filename,e&&e.lineno,e&&e.colno);
+    }catch(_){}
+  },true);
+  addEventListener('unhandledrejection',function(e){
+    try{var r=e&&e.reason;pushErr('PROMISE',(r&&(r.stack||r.message))||String(r||'rejeitada'))}catch(_){}
+  });
+  var origConsoleErr=console.error;
+  console.error=function(){
+    try{
+      var parts=[];
+      for(var i=0;i<arguments.length;i++){
+        var a=arguments[i];
+        parts.push(typeof a==='object'?(a&&(a.stack||a.message)||JSON.stringify(a)):String(a));
+      }
+      pushErr('CONSOLE',parts.join(' '));
+    }catch(_){}
+    if(origConsoleErr){try{origConsoleErr.apply(console,arguments)}catch(_){}}
+  };
+  document.addEventListener('DOMContentLoaded',function(){
+    var closeBtn=document.getElementById('errClose'),clearBtn=document.getElementById('errClear'),copyBtn=document.getElementById('errCopy');
+    if(closeBtn)closeBtn.onclick=function(){window.__errLog.close()};
+    if(clearBtn)clearBtn.onclick=function(){window.__errLog.clear()};
+    if(copyBtn)copyBtn.onclick=function(){
+      var txt=logs.join('\n\n')||'Nenhum erro registrado.';
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(function(){if(typeof aviso==='function')aviso('Logs copiados!')}).catch(function(){});
+      }
+    };
+  });
+})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
@@ -176,7 +257,7 @@ const reset=()=>{punch=kick=ko=hits=hb=legBleed=bloody=bruise=0};$('re').onclick
 const hit=()=>{if(!punch&&!kick&&!dead&&ko<=0){punch=.001;done=0}};$('so').onpointerdown=hit;
 const doKick=()=>{if(!kick&&!punch&&!dead&&ko<=0){kick=.001;done=0;legBleed=Math.min(14,legBleed+5)}};$('chute').onpointerdown=doKick;
 $('tc').onclick=()=>{const d=document,e=d.documentElement;d.fullscreenElement?d.exitFullscreen():(e.requestFullscreen||e.webkitRequestFullscreen||(()=>{})).call(e)};
-const inp=$('txt');$('ch').onclick=()=>{inp.style.display='block';inp.focus()};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){if(inp.value.trim()){msg=inp.value.trim();mn++;bubT=5}inp.value='';inp.style.display='none';inp.blur()}};
+const inp=$('txt');$('ch').onclick=()=>{inp.style.display='block';inp.focus()};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){const v=inp.value.trim();if(v){if(v==='/log'){if(window.__errLog)window.__errLog.open()}else if(v==='/log clear'){if(window.__errLog){window.__errLog.clear();aviso('Logs limpos.')}}else{msg=v;mn++;bubT=5}}inp.value='';inp.style.display='none';inp.blur()}};
 addEventListener('keydown',e=>{if(e.code==='KeyF')hit();if(e.code==='KeyK')doKick()});
 
 /* pós */
@@ -407,8 +488,8 @@ const later=(s,f)=>timers.push({s,f});
 let ac,master,noiseBuf;
 function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A;master=ac.createGain();master.gain.value=.5;master.connect(ac.destination);noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1}if(ac.state==='suspended')ac.resume()}
 addEventListener('pointerdown',audio,true);addEventListener('keydown',audio,true);
-function env(src,vol,dur,when,f,type){const g=ac.createGain(),t0=ac.currentTime+when;g.gain.setValueToTime(.001,t0);g.gain.linearRampToValueAtTime(vol,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+dur);let n=src;if(f){const q=ac.createBiquadFilter();q.type=type||'lowpass';q.frequency.value=f;n.connect(q);n=q}n.connect(g);g.connect(master);src.start(t0);src.stop(t0+dur+.05)}
-function tone(f,f2,dur,vol,type,when){type=type||'sine';when=when||0;if(!ac||vol<.005)return;const o=ac.createOscillator();o.type=type;const t0=ac.currentTime+when;o.frequency.setValueAtTime(Math.max(20,f),t0);o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t0+dur);env(o,vol,dur,when)}
+function env(src,vol,dur,when,f,type){const g=ac.createGain(),t0=ac.currentTime+when;g.gain.setValueToTime(.001,t0);g.gain.linearRampToValueToTime(vol,t0+.01);g.gain.exponentialRampToValueToTime(.001,t0+dur);let n=src;if(f){const q=ac.createBiquadFilter();q.type=type||'lowpass';q.frequency.value=f;n.connect(q);n=q}n.connect(g);g.connect(master);src.start(t0);src.stop(t0+dur+.05)}
+function tone(f,f2,dur,vol,type,when){type=type||'sine';when=when||0;if(!ac||vol<.005)return;const o=ac.createOscillator();o.type=type;const t0=ac.currentTime+when;o.frequency.setValueToTime(Math.max(20,f),t0);o.frequency.exponentialRampToValueToTime(Math.max(20,f2),t0+dur);env(o,vol,dur,when)}
 function noise(dur,vol,f,type,when){when=when||0;if(!ac||vol<.005)return;const s=ac.createBufferSource();s.buffer=noiseBuf;s.loop=true;env(s,vol,dur,when,f,type)}
 const near=(p,r=30)=>cl(1-dist(P,p)/r,0,1);
 const snd={step:w=>w?noise(.22,.22,1400,'bandpass'):noise(.09,.16,500),splash:()=>noise(.6,.5,1800,'bandpass'),jump:()=>tone(180,360,.15,.12,'triangle'),land:()=>noise(.12,.3,300),swing:()=>noise(.18,.18,2500,'highpass'),chop:()=>{tone(160,60,.14,.6,'square');noise(.1,.5,1800)},creak:v=>{for(let i=0;i<5;i++)tone(120+R()*90,70,.3,.2*v,'sawtooth',i*.35)},crash:v=>{noise(1.3,.9*v,500);tone(90,30,.8,.7*v)},build:()=>{tone(220,110,.09,.4,'square');tone(260,130,.09,.4,'square',.14)},eat:()=>{for(let i=0;i<3;i++)noise(.09,.35,900,'bandpass',i*.16)},oink:v=>{tone(300,180,.12,.25*v,'sawtooth');tone(330,190,.14,.25*v,'sawtooth',.16)},roar:v=>{tone(140,55,1.1,.55*v,'sawtooth');noise(1,.45*v,350)},buzz:v=>tone(230+R()*40,250,.3,.12*v,'sawtooth'),bird:()=>{for(let i=0;i<3;i++)tone(2200+R()*900,3200,.08,.06,'sine',i*.11)},cricket:()=>{for(let i=0;i<4;i++)tone(4300,4300,.04,.035,'sine',i*.07)},hurt:()=>tone(260,120,.2,.3,'square'),click:()=>tone(700,900,.05,.12)};
